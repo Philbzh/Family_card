@@ -5980,6 +5980,7 @@ async function runPresentation(A,W,frame){
         const want={e:sp.e},dd={b:C.balls[0],sp:F('PB_T').spin,id:sp.id,p:{id:sp.id},bm:{id:sp.id},sl:{id:'sl'},d:{id:0},hm:{}};
         const s1=C.st[0].score;F('pbEvent0')(C,sp.e,dd);
         check('the right answer pays at least 10,000, opens the hidden way and is in the Field Journal',!C.rd&&C.st[0].score-s1>=10000&&!!(C.sd&&C.sd.open)&&!!F('pbJournal')().q0);
+        C.balls=[{x:236,y:300,vx:0,vy:0,st:'play',id:9981,stuck:0,tr:[]}];C.ev=null;C.multi=false;   /* the right answer may have sent the ball into a tunnel */
         C.rdNext=0;C.net={on:true};F('pbRiddleTick')(C,.016);check('no riddles in an online game',!C.rd);C.net=null;
         C.rdNext=0;C.rd=null;F('pbRiddleTick')(C,.016);C.rd.until=C.t-1;F('pbRiddleTick')(C,.016);check('an unanswered riddle fades away by itself',!C.rd);
         C.rdNext=0;F('pbRiddleTick')(C,.016);F('pbNewBall')(C);check('a new ball starts without a riddle',!C.rd);
@@ -6033,14 +6034,19 @@ async function runPresentation(A,W,frame){
         C.balls[0].y=820;C.balls[0].vy=400;for(let i=0;i<90;i++)F('pbMoodTick')(C,.033);check('a ball falling towards the drain brings the heartbeat, more than once in three seconds',hb>=2);
         C.balls[0].y=300;C.balls[0].vy=0;C.combo=5;C.comboT=C.t;for(let i=0;i<30;i++)F('pbMoodTick')(C,.033);check('a streak chimes once, not on every frame',st2===1);
        }finally{P.heart=real;P.streak=real2;}}
+      // the chamber floors are pictures (.jpg), not .png: they were missing in the rooms
+      {const I=F('pbImg');for(const n of['forgebg','studybg','strongbg','starbg','roombg','clockbg','bg1','bg2','bg3'])I(n);const PI=F('PB_IMG');
+       check('every room and world floor is requested as a .jpg',['forgebg','studybg','strongbg','starbg','roombg','clockbg','bg1','bg2','bg3'].every(n=>PI[n]&&/\.jpg(\?|$)/.test(PI[n].src)));
+       check('the parts of the chambers are requested as .png',['fgem0','wgem0','kgem0','ogem0','fchest','wneedle'].every(n=>{I(n);return /\.png(\?|$)/.test(PI[n].src);}));}
       // the secret passages: the hidden trick opens the door, a ball that rolls in earns the prize
       {const oldJ=W.localStorage.getItem('ct_pb_journal'),oldW=W.localStorage.getItem('ct_pb_world');
        try{W.localStorage.removeItem('ct_pb_journal');W.localStorage.setItem('ct_pb_world','0');const C=F('pbNew')();C.phase='play';C.room=null;C.wiz=null;C.net=null;F('pbEnsureWorld')(C);
         const ball=()=>({x:100,y:900,vx:0,vy:0,st:'play',id:9700,stuck:0,tr:[]});C.balls=[ball()];
-        for(const id of['F1','F2','F3']){C.t+=.3;F('pbEvent')(C,'target',{w:{id},b:C.balls[0]});}
-        F('pbSecretTick')(C,.1);check('the wrong order of the left targets opens nothing',!(C.sd&&C.sd.open));
-        for(const id of['F3','F2','F1']){C.t+=.3;F('pbEvent')(C,'target',{w:{id},b:C.balls[0]});}
-        check('the three left targets from bottom to top open the hidden panel',!!(C.sd&&C.sd.open));
+        for(const id of['F1','F2']){C.t+=.3;F('pbEvent')(C,'target',{w:{id},b:C.balls[0]});}
+        F('pbSecretTick')(C,.1);check('two of the three left targets open nothing',!(C.sd&&C.sd.open));
+        C.t+=45;F('pbEvent')(C,'target',{w:{id:'F3'},b:C.balls[0]});check('the third one after more than 40 seconds opens nothing either',!(C.sd&&C.sd.open));
+        for(const id of['F1','F2']){C.t+=.3;F('pbEvent')(C,'target',{w:{id},b:C.balls[0]});}
+        check('all three left targets within 40 seconds, in any order, open the hidden panel',!!(C.sd&&C.sd.open));
         const SD=F('PB_SD'),b=C.balls[0];b.x=SD.x;b.y=SD.y;const s0=C.st[0].score;F('pbSecretTick')(C,.016);
         check('a ball rolling into the open door is taken away and pays',(b.st==='lock'||b.st==='tunnel')&&C.st[0].score-s0>=SD.pts[0]&&!C.sd.open);
         check('the passage is written into the Field Journal',!!F('pbJournal')().p0);
@@ -6098,6 +6104,11 @@ async function runPresentation(A,W,frame){
       {const C=F('pbNew')();C.net={on:true,id:1,seat:0,seq:0,hist:[],evn:0,stEv:-1,stT:0};C.fl.R.on=true;C.fl.U.on=false;
        const m=F('pbNetSnap')(C);check('the snapshot of a played ball sends the upper right flipper as pressed when the right flipper is',m.fl[2][1]===1&&m.fl[1][1]===1);
       }
+      // an open door draws a slow ball in, and stays open for 35 seconds
+      {const C=F('pbNew')();C.phase='play';C.room=null;C.net=null;C.multi=false;C.wiz=null;F('pbEnsureWorld')(C);F('pbSecretOpen')(C,'test');const SD=F('PB_SD');
+       check('an open door stays open for 35 seconds',Math.abs(C.sd.until-C.t-35)<.01);
+       C.balls=[{x:SD.x+50,y:SD.y,vx:0,vy:0,st:'play',id:9960,stuck:0,tr:[]}];F('pbSecretTick')(C,.05);check('a slow ball near an open door is drawn towards it',C.balls[0].vx<0);
+       C.balls[0].x=SD.x+50;C.balls[0].vx=1500;C.balls[0].vy=0;F('pbSecretTick')(C,.05);check('a fast ball is not pulled',C.balls[0].vx===1500);}
       // the Observatory star vault behind the star hatch
       {const oldJ=W.localStorage.getItem('ct_pb_journal'),oldW=W.localStorage.getItem('ct_pb_world');
        try{W.localStorage.removeItem('ct_pb_journal');W.localStorage.setItem('ct_pb_world','3');const C=F('pbNew')();C.phase='play';C.room=null;C.wiz=null;C.multi=false;C.net=null;F('pbEnsureWorld')(C);

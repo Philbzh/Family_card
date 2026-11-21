@@ -6487,7 +6487,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=475;
+const APP_BUILD=477;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -12680,7 +12680,7 @@ function pbEvent0(g,ev,d){
       if(!st.lanes[i]){st.lanes[i]=1;}
       if(st.lanes[0]&&st.lanes[1]&&st.lanes[2]){st.lanes=[0,0,0];pbPts(g,1000,{flat:1});st.kick=[true,true];if(st.mult<5){st.mult++;pbSay(g,'MULTIPLIER ×'+st.mult,'kickbacks are lit','#ffd96a',1200);PBS.lit();pbChase(g,'#ffd96a');}else pbSay(g,'MAX MULTIPLIER','kickbacks are lit','#ffd96a',900);}
       break;}
-    case'target':{const id=d.w.id,i=+id[1]-1;if(id[0]==='F'&&PB_T.world===0){const q=st.seq=(st.seq||[]).filter(z=>g.t-z.t<8);q.push({i:id,t:g.t});if(q.length>3)q.shift();if(q.length===3&&q[0].i==='F3'&&q[1].i==='F2'&&q[2].i==='F1'){st.seq=[];pbSecretOpen(g,'workshop');}}PBS.target();haptic(9);pbSpark(g,b.x,b.y,'#ffe08a',9);pbShot(g);pbMis(g,'tgt');pbBoss(g,4);
+    case'target':{const id=d.w.id,i=+id[1]-1;if(id[0]==='F'&&PB_T.world===0){const m=st.fT=st.fT||{};m[id]=g.t;if(['F1','F2','F3'].every(k=>m[k]!=null&&g.t-m[k]<40)){st.fT={};pbSecretOpen(g,'workshop');}}PBS.target();haptic(9);pbSpark(g,b.x,b.y,'#ffe08a',9);pbShot(g);pbMis(g,'tgt');pbBoss(g,4);
       if(id[0]==='F'){
         if(!st.forge[i]&&!st.forgeOn){st.forge[i]=1;pbPts(g,500,{combo:1});
           if(st.forge.every(x=>x)){st.forgeOn=true;st.lockLit=true;pbSay(g,'FORGE ACTIVE','the vault door is open · shoot it','#ff9a4a',1800);g.fx.flash=.5;PBS.lit();}}
@@ -12973,7 +12973,7 @@ function pbJournal(){try{const j=JSON.parse(localStorage.getItem('ct_pb_journal'
 function pbJournalAdd(g,key){try{const j=pbJournal(),first=!j[key],nm=g&&g.players&&g.players[g.turn]?g.players[g.turn].name:'';j[key]={n:(j[key]?j[key].n:0)+1,d:first?new Date().toISOString().slice(0,10):j[key].d,by:first?nm:j[key].by};localStorage.setItem('ct_pb_journal',JSON.stringify(j));
   if(first&&g){setTimeout(()=>{if(G.pb===g)pbSay(g,'FIELD JOURNAL','new entry: '+PB_FIND[key][0],'#e8d8ff',2200);},900);}return first;}catch(e){return false;}}
 /* ── the secret passages: one hidden door in every world; nothing says how it opens ── */
-const PB_SD={x:236,y:672,w:[88,88,96,70],pts:[15000,20000,25000,20000],dur:25};
+const PB_SD={x:236,y:672,w:[88,88,96,70],pts:[15000,20000,25000,20000],dur:35};
 function pbSecretOpen(g,why){
   if(g.net||g.room)return;const k=PB_T.world|0,sd=g.sd&&g.sd.k===k?g.sd:(g.sd={k,open:false,f:0,until:0});
   if(sd.open){sd.until=g.t+PB_SD.dur;return;}
@@ -12983,6 +12983,8 @@ function pbSecretTick(g,dt){
   if(!g.sd||g.sd.k!==k)g.sd={k,open:false,f:0,until:0};const sd=g.sd;
   sd.f=Math.max(0,Math.min(1,sd.f+(sd.open?dt/.5:-dt/.7)));
   if(!sd.open)return;if(g.t>sd.until){sd.open=false;return;}
+  // an open door draws a slow ball in, like the tunnels do
+  for(const b of g.balls){if(b.st!=='play')continue;const dx=PB_SD.x-b.x,dy=PB_SD.y-b.y,dd=Math.hypot(dx,dy);if(dd>=30&&dd<70&&Math.hypot(b.vx,b.vy)<800){const a=900*(1-dd/70)*dt;b.vx+=dx/dd*a;b.vy+=dy/dd*a;}}
   for(const b of g.balls){if(b.st!=='play')continue;if(Math.hypot(b.x-PB_SD.x,b.y-PB_SD.y)<30){const st=g.st[g.turn],v=pbPts(g,PB_SD.pts[k]*(1+Math.min(3,st.lvl|0)*.25),{flat:1}),col=PB_FIND['p'+k][2];
     b.x=PB_SD.x;b.y=PB_SD.y;b.vx=b.vy=0;sd.open=false;sd.until=0;
     if(!g.multi&&!g.wiz&&pbAlive(g).length===1&&PB_T.portals.length>1){b.st='tunnel';b.tun={room:true,kind:['study','forge','strong','star'][k],t:0,dur:.9,from:PB_T.portals[0],to:PB_T.portals[1]};}else{b.st='lock';b.lockT=1.7;}
@@ -13292,7 +13294,7 @@ function pbChrome(x,w){const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,
 function pbSpaced(x,txt,cx,cy,sp){let w=0;for(const ch of txt)w+=x.measureText(ch).width+sp;w-=sp;let px=cx-w/2;x.textAlign='left';for(const ch of txt){x.fillText(ch,px,cy);px+=x.measureText(ch).width+sp;}}
 function pbGlow(x,px,py,r,col,a){x.save();x.globalCompositeOperation='lighter';const gl=x.createRadialGradient(px,py,0,px,py,r);gl.addColorStop(0,col);gl.addColorStop(1,'rgba(0,0,0,0)');x.globalAlpha=a;x.fillStyle=gl;x.beginPath();x.arc(px,py,r,0,6.283);x.fill();x.restore();}
 const PB_IMG={};
-function pbImg(n){let i=PB_IMG[n];if(!i){i=PB_IMG[n]=new Image();i.src='assets/games/pb_'+n+(n==='bg'||n==='roombg'||n==='clockbg'||/^bg\d$/.test(n)?'.jpg':'.png');}return i.complete&&i.naturalWidth?i:null;}
+function pbImg(n){let i=PB_IMG[n];if(!i){i=PB_IMG[n]=new Image();i.src='assets/games/pb_'+n+(/^(bg\d?|roombg|clockbg|forgebg|studybg|strongbg|starbg)$/.test(n)?'.jpg':'.png');}return i.complete&&i.naturalWidth?i:null;}
 function pbBuild(g){
   const st=g.st[g.turn],lv=Math.min(3,st.lvl),P=PB_PAL[lv];g.palLvl=lv;
   const sc=g.scale,M=PB.M,W=PB.W,H=PB.H,CW=W+2*M,CH=H+2*M,c=document.createElement('canvas');c.width=Math.round(CW*sc);c.height=Math.round(CH*sc);
