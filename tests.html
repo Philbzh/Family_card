@@ -6021,6 +6021,15 @@ async function runPresentation(A,W,frame){
         {const C=mk(0);C.net={on:true};C.gd=null;F('pbGuardTick')(C,.016);check('no guardian in an online game',!C.gd);}
         {const C=mk(2);F('pbGuardTick')(C,.016);const cv=W.document.createElement('canvas');cv.width=500;cv.height=1000;let ok=true;try{C.gd.tele=C.t+.5;F('pbGuardDraw')(cv.getContext('2d'),C,1);}catch(e){ok=false;}check('the guardian can be drawn',ok);}
        }finally{if(oldJ===null)W.localStorage.removeItem('ct_pb_journal');else W.localStorage.setItem('ct_pb_journal',oldJ);if(oldW5===null)W.localStorage.removeItem('ct_pb_world');else W.localStorage.setItem('ct_pb_world',oldW5);}}
+      // reactive sound cues: every secret has a voice, the heartbeat follows the danger
+      {const P=F('PBS');let ok=true,bad='';for(const [n,a] of [['stir',[]],['sigilHit',[0]],['sigilHit',[3]],['whisper',[]],['riddleSolved',[]],['creature',[0]],['creature',[1]],['creature',[2]],['creature',[3]],['rare',[2]],['blink',[]],['evt',['tilt']],['evt',['moon']],['evt',['ghost']],['evt',['sing']],['evt',['wells']],['heart',[1]],['streak',[]],['remember',[]],['gWake',[]],['gWarn',[]],['gRoar',[]],['gDown',[]]]){try{P[n].apply(P,a);}catch(e){ok=false;bad=n;}}
+       check('all the new sound cues exist and play without an error'+(bad?' ('+bad+')':''),ok);
+       const real=P.heart,real2=P.streak;let hb=0,st2=0;P.heart=()=>{hb++;};P.streak=()=>{st2++;};
+       try{const C=F('pbNew')();C.phase='play';C.room=null;C.net=null;C.tilted=false;C.saveT=0;C.balls=[{x:236,y:300,vx:0,vy:0,st:'play',id:9987,stuck:0,tr:[]}];
+        for(let i=0;i<90;i++)F('pbMoodTick')(C,.033);check('a calm table has no heartbeat',hb===0);
+        C.balls[0].y=820;C.balls[0].vy=400;for(let i=0;i<90;i++)F('pbMoodTick')(C,.033);check('a ball falling towards the drain brings the heartbeat, more than once in three seconds',hb>=2);
+        C.balls[0].y=300;C.balls[0].vy=0;C.combo=5;C.comboT=C.t;for(let i=0;i<30;i++)F('pbMoodTick')(C,.033);check('a streak chimes once, not on every frame',st2===1);
+       }finally{P.heart=real;P.streak=real2;}}
       // the secret passages: the hidden trick opens the door, a ball that rolls in earns the prize
       {const oldJ=W.localStorage.getItem('ct_pb_journal'),oldW=W.localStorage.getItem('ct_pb_world');
        try{W.localStorage.removeItem('ct_pb_journal');W.localStorage.setItem('ct_pb_world','0');const C=F('pbNew')();C.phase='play';C.room=null;C.wiz=null;C.net=null;F('pbEnsureWorld')(C);

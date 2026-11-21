@@ -6487,7 +6487,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=473;
+const APP_BUILD=474;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -12572,6 +12572,34 @@ const PBS={
   boss(){[0,150,300].forEach(d=>pbPlay('thump',1,.7,.2,d));_hfK=2.2;hfOsc(60,40,1.2,.3,{type:'sawtooth',lp:260,a:.05,rev:.2});},
   bossHit(){pbPlay('clunk',.7,1.4+Math.random()*.3,.1);}
 };
+// ── reactive sound cues for the things that are found while playing: every secret has its own voice ──
+Object.assign(PBS,{
+  stir(){_hfK=2;hfOsc(98,196,1,.14,{a:.35,rev:.35});[0,3,7].forEach((st,i)=>PBS.bell(392*Math.pow(2,st/12),.06,300+i*140));},
+  sigilHit(k){PBS.bumper();PBS.bell(440*Math.pow(2,[3,0,7,12][k|0]/12),.07,30);},
+  whisper(){_hfK=2;hfNz(1.3,900,1900,.05,{type:'bandpass',q:1.3,a:.55,rev:.45});PBS.bell(1976,.03,500);},
+  riddleSolved(){[0,7,12,16,19,24].forEach((st,i)=>PBS.bell(659*Math.pow(2,st/12),.08,i*70));PBS.thump(.9);_hfK=2;hfNz(.6,700,2600,.07,{type:'bandpass',q:.6,a:.08,rev:.3});},
+  creature(k){_hfK=2;k=k|0;
+    if(k===0)for(let i=0;i<6;i++)hfNz(.03,2600+i*140,1800,.08,{type:'bandpass',q:3,a:.0005,d:i*55});
+    else if(k===1){hfNz(.7,300,900,.07,{type:'bandpass',q:.9,a:.05,rev:.1});hfOsc(90,70,.5,.08,{type:'sawtooth',lp:260,a:.05});}
+    else if(k===2){[0,60,130].forEach((d,i)=>PBS.bell(1397*Math.pow(2,[0,3,7][i]/12),.04,d));}
+    else hfOsc(1200,2400,.7,.07,{a:.2,rev:.4});},
+  rare(k){[0,7,12,19].forEach((st,i)=>PBS.bell(880*Math.pow(2,([0,3,5,7][k|0]+st)/12),.08,i*65));},
+  blink(){_hfK=2;hfOsc(2600,500,.18,.09,{a:.002,rev:.3});PBS.bell(2093,.04,60);},
+  evt(kind){_hfK=2;
+    if(kind==='tilt')hfOsc(180,70,1.1,.12,{type:'sawtooth',lp:420,a:.1,rev:.2});
+    else if(kind==='moon'){hfOsc(300,900,1.2,.09,{a:.4,rev:.4});PBS.bell(1568,.04,500);}
+    else if(kind==='ghost'){hfOsc(440,440,1.1,.07,{a:.3,rev:.4});hfOsc(447,447,1.1,.07,{a:.3,rev:.4});}
+    else if(kind==='sing')[0,4,7,12].forEach((st,i)=>PBS.bell(659*Math.pow(2,st/12),.07,i*45));
+    else hfNz(1,400,1600,.08,{type:'bandpass',q:.6,a:.4,rev:.3});
+    PBS.lit();},
+  heart(v){const q=Math.max(.3,Math.min(1,v||1));pbPlay('thump',.55*q,.55);pbPlay('thump',.4*q,.5,0,170);},
+  streak(){[0,7,12].forEach((st,i)=>PBS.bell(1046*Math.pow(2,st/12),.05,i*60));},
+  remember(){[0,7,12,16].forEach((st,i)=>PBS.bell(392*Math.pow(2,st/12),.07,i*160));_hfK=2;hfOsc(65,98,1.4,.12,{a:.4,rev:.4});},
+  gWake(){_hfK=2.2;hfOsc(55,40,1.9,.25,{type:'sawtooth',lp:240,a:.25,rev:.3});[0,260,520].forEach(d=>pbPlay('thump',1,.55,.2,d));},
+  gWarn(){_hfK=2;hfOsc(180,620,1,.13,{type:'sawtooth',lp:900,a:.5,rev:.2});},
+  gRoar(){_hfK=2.2;PBS.thump(1.3);pbPlay('clunk',.9,.6,.2);hfNz(.6,200,900,.18,{type:'lowpass',a:.01,rev:.2});},
+  gDown(){[24,19,16,12,7,0].forEach((st,i)=>PBS.bell(523*Math.pow(2,st/12),.08,i*100));PBS.thump(1.3);_hfK=2.2;hfOsc(70,30,1.4,.3,{a:.02,rev:.3});}
+});
 // ── the rules ──
 function pbSay(g,t,sub,col,ms){fgBanner(g,t,sub||'',col||null,ms||1100);}
 function pbSpark(g,x,y,col,n){pbNetEv(g,['p',Math.round(x),Math.round(y),col,n]);for(let i=0;i<n;i++){const a=Math.random()*6.283,s=80+Math.random()*260;g.fx.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-30,l:0,life:.35+Math.random()*.4,col});}}
@@ -12975,9 +13003,9 @@ function pbSigilTick(g,dt){
   if(sg.s===2)return;
   if(sg.s===1&&(g.t>sg.until||sg.hits>=6)){sg.s=2;pbRing(g,P.x,P.y,P.c,70);return;}
   for(const b of g.balls){if(b.st!=='play')continue;const d=Math.hypot(b.x-P.x,b.y-P.y);
-    if(sg.s===0){if(d<24){sg.s=1;pbMark(g,'sigil');sg.until=g.t+20;sg.t0=g.t;pbSay(g,'SOMETHING STIRS','','#e8d8ff',1500);PBS.lit();pbRing(g,P.x,P.y,P.c,110);pbSpark(g,P.x,P.y,P.c,18);haptic([10,20,10]);pbJournalAdd(g,'s'+k);}continue;}
+    if(sg.s===0){if(d<24){sg.s=1;pbMark(g,'sigil');sg.until=g.t+20;sg.t0=g.t;pbSay(g,'SOMETHING STIRS','','#e8d8ff',1500);PBS.stir();pbRing(g,P.x,P.y,P.c,110);pbSpark(g,P.x,P.y,P.c,18);haptic([10,20,10]);pbJournalAdd(g,'s'+k);}continue;}
     const c=pbCirc(b,P.x,P.y,16,.8);
-    if(c&&g.t-sg.hit>.2){sg.hit=g.t;sg.hits++;const st=g.st[g.turn];b.vx+=c.nx*420;b.vy+=c.ny*420;pbPts(g,3000);pbSpark(g,P.x,P.y,P.c,10);pbRing(g,P.x,P.y,P.c,60);PBS.bumper();haptic(8);pbPop(g,P.x,P.y-24,'+3,000',false);
+    if(c&&g.t-sg.hit>.2){sg.hit=g.t;sg.hits++;const st=g.st[g.turn];b.vx+=c.nx*420;b.vy+=c.ny*420;pbPts(g,3000);pbSpark(g,P.x,P.y,P.c,10);pbRing(g,P.x,P.y,P.c,60);PBS.sigilHit(k);haptic(8);pbPop(g,P.x,P.y-24,'+3,000',false);
       if(k===0){g.slow=Math.max(g.slow||0,.35);}
       else if(k===1){st.heat=Math.min(100,(st.heat||0)+30);b.vy-=260;}
       else if(k===2){st.superT=Math.max(st.superT||0,8);if(sg.hits===1)pbSay(g,'THE TUMBLERS PAY','500 each for 8 seconds','#ffd96a',1500);}
@@ -13013,7 +13041,7 @@ function pbEventTick(g,dt){
   else if(e.k==='ghost')g.ghostT=g.t+10;
   else if(e.k==='sing'){const st=g.st[g.turn];if(st)st.superT=Math.max(st.superT||0,10);}
   else if(e.k==='wells')for(const w of PB_T.wells)w.dir=-w.dir;
-  pbSay(g,e.t,'','#e8d8ff',1600);PBS.lit();pbChase(g,PB_FIND[e.j][2]);haptic([10,20,10]);pbJournalAdd(g,e.j);
+  pbSay(g,e.t,'','#e8d8ff',1600);PBS.evt(e.k);pbChase(g,PB_FIND[e.j][2]);haptic([10,20,10]);pbJournalAdd(g,e.j);
 }
 function pbEventDraw(x,g,t){
   const e=g.ev;if(!e)return;const u=Math.min(1,(g.t-e.t0)/.5)*Math.min(1,(e.until-g.t)/.8);
@@ -13038,7 +13066,7 @@ function pbRiddleHit(g,ev,d){
   const r=g.rd;if(!r||g.net||g.room||g.t>=r.until)return;const k=PB_T.world|0,sp=PB_RIDDLES[k][r.i][2];
   if(!pbRiddleMatch(g,sp,ev,d))return;
   g.rd=null;g.rdNext=g.t+60+Math.random()*30;pbMark(g,'riddle');const v=pbPts(g,10000,{flat:1});
-  pbSay(g,'RIDDLE SOLVED','+'+v.toLocaleString()+' · a hidden way opens','#e8d8ff',2200);pbShow(g,'RIDDLE SOLVED','+'+v.toLocaleString(),PB_FIND['q'+k][2]);PBS.crack();pbChase(g,PB_FIND['q'+k][2]);g.fx.flash=Math.max(g.fx.flash,.4);haptic([14,20,30]);
+  pbSay(g,'RIDDLE SOLVED','+'+v.toLocaleString()+' · a hidden way opens','#e8d8ff',2200);pbShow(g,'RIDDLE SOLVED','+'+v.toLocaleString(),PB_FIND['q'+k][2]);PBS.riddleSolved();pbChase(g,PB_FIND['q'+k][2]);g.fx.flash=Math.max(g.fx.flash,.4);haptic([14,20,30]);
   pbJournalAdd(g,'q'+k);pbSecretOpen(g,'riddle');
 }
 function pbRiddleTick(g,dt){
@@ -13047,7 +13075,7 @@ function pbRiddleTick(g,dt){
   if(g.rd){if(g.t>=g.rd.until){g.rd=null;g.rdNext=g.t+60+Math.random()*30;}return;}
   if(g.t<g.rdNext||g.multi||g.ev||!g.balls.some(b=>b.st==='play'))return;
   const k=PB_T.world|0,n=PB_RIDDLES[k].length;let i=Math.floor(Math.random()*n);if(i===g.rdLast)i=(i+1)%n;g.rdLast=i;
-  g.rd={i,t0:g.t,until:g.t+25};
+  g.rd={i,t0:g.t,until:g.t+25};PBS.whisper();
 }
 function pbRiddleDraw(x,g,t){
   const r=g.rd;if(!r)return;const k=PB_T.world|0,R=PB_RIDDLES[k][r.i],col=PB_FIND['q'+k][2],u=Math.min(1,(g.t-r.t0)/.8)*Math.min(1,(r.until-g.t)/1.6);if(u<=0)return;
@@ -13068,7 +13096,7 @@ function pbCarryTick(g,dt){
   if(m.riddle){g.rdNext=Math.min(g.rdNext==null?1e9:g.rdNext,g.t+12);say.push('a question is already waiting');}
   if(m.creature){g.crNext=Math.min(g.crNext==null?1e9:g.crNext,g.t+10);say.push('something follows you here');}
   if(m.chamber){pbSecretOpen(g,'carry');say.push('a door was left ajar');}
-  pbSay(g,PB_PAL[c.from].n+' REMEMBERS',say.slice(0,2).join(' \u00b7 '),'#e8d8ff',2600);PBS.lit();pbRing(g,236,520,'#e8d8ff',260);haptic([10,20,10]);pbJournalAdd(g,'lnk');
+  pbSay(g,PB_PAL[c.from].n+' REMEMBERS',say.slice(0,2).join(' \u00b7 '),'#e8d8ff',2600);PBS.remember();pbRing(g,236,520,'#e8d8ff',260);haptic([10,20,10]);pbJournalAdd(g,'lnk');
 }
 /* ── the living table: the light follows the ball, glows on a streak and goes red when the ball is about to be lost ── */
 function pbMoodTick(g,dt){
@@ -13076,6 +13104,8 @@ function pbMoodTick(g,dt){
   const ts=(g.combo>=3&&g.t-g.comboT<5)?Math.min(1,(g.combo-2)/3):0;
   const td=(b&&live.length===1&&b.y>740&&b.vy>150&&!(g.saveT>0)&&!g.tilted)?1:0;
   m.s+=(ts-m.s)*Math.min(1,dt*(ts>m.s?5:2));m.d+=(td-m.d)*Math.min(1,dt*(td>m.d?7:3));
+  if(m.s>.45&&!g.stkOn){g.stkOn=true;PBS.streak();}else if(m.s<.15)g.stkOn=false;
+  if(m.d>.3){g.hbT=(g.hbT||0)-dt;if(g.hbT<=0){PBS.heart(m.d);g.hbT=1.3-.7*m.d;}}else g.hbT=0;
 }
 function pbMoodDraw(x,g,t){
   if(g.room||g.phase!=='play')return;const m=g.mood,P=PB_PAL[PB_T.world|0],live=g.balls.filter(b=>b.st==='play');
@@ -13091,9 +13121,9 @@ const PB_GUARD=[{n:'THE CLOCKWORK GUARDIAN',d:172},{n:'THE EMBER GUARDIAN',d:190
 function pbGuardTick(g,dt){
   if(g.net||g.room||g.wiz||g.phase!=='play')return;const st=g.st[g.turn];if(!st)return;
   if(g.gd&&g.gd.turn!==g.turn)g.gd=null;
-  if(g.gd&&!st.boss){const k=g.gd.k,col=PB_FIND['g'+k][2];pbSpark(g,g.gd.x,g.gd.y,col,30);pbRing(g,g.gd.x,g.gd.y,col,240);pbSay(g,'GUARDIAN DOWN',PB_GUARD[k].n,'#ffd96a',2400);g.fx.flash=Math.max(g.fx.flash,.5);pbJournalAdd(g,'g'+k);g.gd=null;return;}
+  if(g.gd&&!st.boss){const k=g.gd.k,col=PB_FIND['g'+k][2];pbSpark(g,g.gd.x,g.gd.y,col,30);pbRing(g,g.gd.x,g.gd.y,col,240);pbSay(g,'GUARDIAN DOWN',PB_GUARD[k].n,'#ffd96a',2400);PBS.gDown();g.fx.flash=Math.max(g.fx.flash,.5);pbJournalAdd(g,'g'+k);g.gd=null;return;}
   if(!st.boss){g.gd=null;return;}
-  if(!g.gd){const k=PB_T.world|0;g.gd={k,turn:g.turn,x:236,y:330,vx:0,vy:0,hd:0,t0:g.t,hid:0,hitT:-9,hitFx:-9,atk:g.t+7,tele:0,dash:0};pbSay(g,'THE GUARDIAN WAKES',PB_GUARD[k].n,'#ff9a9a',2400);pbRing(g,236,330,PB_FIND['g'+k][2],220);PBS.lit();haptic([20,30,40]);}
+  if(!g.gd){const k=PB_T.world|0;g.gd={k,turn:g.turn,x:236,y:330,vx:0,vy:0,hd:0,t0:g.t,hid:0,hitT:-9,hitFx:-9,atk:g.t+7,tele:0,dash:0};pbSay(g,'THE GUARDIAN WAKES',PB_GUARD[k].n,'#ff9a9a',2400);pbRing(g,236,330,PB_FIND['g'+k][2],220);PBS.gWake();haptic([20,30,40]);}
   const d=g.gd,k=d.k,live=g.balls.filter(b=>b.st==='play');
   if(d.hid&&g.t>=d.hid){d.hid=0;pbCrPlace(d,g,170);pbSpark(g,d.x,d.y,PB_FIND['g'+k][2],12);}
   if(!d.hid){
@@ -13101,8 +13131,8 @@ function pbGuardTick(g,dt){
     const sp=Math.hypot(d.vx,d.vy),cap=g.t<d.dash?420:120;if(sp>cap){d.vx*=cap/sp;d.vy*=cap/sp;}
     d.x+=d.vx*dt;d.y+=d.vy*dt;d.x=Math.max(90,Math.min(382,d.x));d.y=Math.max(240,Math.min(540,d.y));if(Math.hypot(d.vx,d.vy)>10)d.hd=Math.atan2(d.vy,d.vx)+Math.PI/2;
     // every few seconds it roars: a ring warns for a second, then the balls near it are thrown away
-    if(!d.tele&&g.t>=d.atk){d.tele=g.t+1;}
-    if(d.tele&&g.t>=d.tele){d.tele=0;d.atk=g.t+7+Math.random()*3;pbRing(g,d.x,d.y,PB_FIND['g'+k][2],170);PBS.bumper();haptic([14,20]);g.fx.shake=Math.max(g.fx.shake,3);
+    if(!d.tele&&g.t>=d.atk){d.tele=g.t+1;PBS.gWarn();}
+    if(d.tele&&g.t>=d.tele){d.tele=0;d.atk=g.t+7+Math.random()*3;pbRing(g,d.x,d.y,PB_FIND['g'+k][2],170);PBS.gRoar();haptic([14,20]);g.fx.shake=Math.max(g.fx.shake,3);
       for(const b of live){const dx=b.x-d.x,dy=b.y-d.y,dd=Math.hypot(dx,dy)||1;if(dd<150){const f=200+450*(1-dd/150);b.vx+=dx/dd*f;b.vy+=dy/dd*f;}}}
     for(const b of live){const dx=b.x-d.x,dy=b.y-d.y,dd=Math.hypot(dx,dy);
       if(dd<44&&g.t-d.hitT>.45){d.hitT=g.t;d.hitFx=g.t;const nx=dx/(dd||1),ny=dy/(dd||1);pbBoss(g,14);pbPts(g,5000,{flat:1});pbSpark(g,d.x,d.y,'#ff6a6a',12);pbRing(g,d.x,d.y,'#ff6a6a',90);haptic([10,16]);pbPop(g,d.x,d.y-50,'+5,000',false);
@@ -13128,7 +13158,7 @@ function pbCreatureTick(g,dt){
   if(g.net||g.room||g.wiz||g.phase!=='play')return;
   if(g.crNext==null)g.crNext=g.t+25+Math.random()*25;
   const c=g.cr;
-  if(!c){if(g.t>=g.crNext&&g.balls.some(b=>b.st==='play')){g.cr={k:PB_T.world|0,t0:g.t,life:14,ph:Math.random()*6.283,x:236,y:360,vx:0,vy:0,hd:0,hits:0,blinks:0,hid:0,hideCool:-9,blinkT:-9,hitT:-9};g.cr.x=236+150*Math.sin(g.cr.ph);g.cr.y=370+105*Math.sin(g.cr.ph*1.7);}return;}
+  if(!c){if(g.t>=g.crNext&&g.balls.some(b=>b.st==='play')){g.cr={k:PB_T.world|0,t0:g.t,life:14,ph:Math.random()*6.283,x:236,y:360,vx:0,vy:0,hd:0,hits:0,blinks:0,hid:0,hideCool:-9,blinkT:-9,hitT:-9};g.cr.x=236+150*Math.sin(g.cr.ph);g.cr.y=370+105*Math.sin(g.cr.ph*1.7);PBS.creature(g.cr.k);}return;}
   const s=(g.t-c.t0)/c.life;
   if(s>=1){g.cr=null;g.crNext=g.t+30+Math.random()*35;return;}
   const bs=g.balls.filter(b=>b.st==='play');let near=null,nd=1e9;for(const b of bs){const d=Math.hypot(b.x-c.x,b.y-c.y);if(d<nd){nd=d;near=b;}}
@@ -13147,13 +13177,13 @@ function pbCreatureTick(g,dt){
     // the salamander dives under the embers when the ball comes close
     if(c.k===1&&near&&nd<95&&g.t>c.hideCool){c.hid=g.t+1.4;c.hideCool=g.t+3.2;pbSpark(g,c.x,c.y,'#ff7a2a',8);}
     // the star wisp blinks away from a slow ball: only a fast shot catches it
-    if(c.k===3&&near&&nd<80&&Math.hypot(near.vx,near.vy)<650&&c.blinks<4&&g.t>c.blinkT){c.blinks++;c.blinkT=g.t+.6;pbRing(g,c.x,c.y,'#bcd6f2',60);pbCrPlace(c,g,150);pbRing(g,c.x,c.y,'#bcd6f2',60);PBS.lit();return;}
+    if(c.k===3&&near&&nd<80&&Math.hypot(near.vx,near.vy)<650&&c.blinks<4&&g.t>c.blinkT){c.blinks++;c.blinkT=g.t+.6;pbRing(g,c.x,c.y,'#bcd6f2',60);pbCrPlace(c,g,150);pbRing(g,c.x,c.y,'#bcd6f2',60);PBS.blink();return;}
   }
   if(hidden)return;
   for(const b of g.balls){if(b.st!=='play')continue;const d=Math.hypot(b.x-c.x,b.y-c.y);if(d>=28)continue;
     // the beetle fights back twice before it can be caught
     if(c.k===2&&c.hits<2){if(g.t>c.hitT){c.hitT=g.t+.5;c.hits++;const nx=(b.x-c.x)/(d||1),ny=(b.y-c.y)/(d||1);b.vx+=nx*380;b.vy+=ny*380;pbPts(g,1500,{flat:1});pbSpark(g,c.x,c.y,'#e8c460',10);PBS.bumper();haptic(8);pbSay(g,c.hits===1?'THE BEETLE FIGHTS BACK':'ONCE MORE','','#ffd96a',1100);}continue;}
-    const st=g.st[g.turn],v=pbPts(g,7500,{flat:1});pbSay(g,'RARE FIND',PB_FIND['c'+c.k][0]+' · +'+v.toLocaleString(),'#e8d8ff',2000);pbSpark(g,c.x,c.y,PB_FIND['c'+c.k][2],18);pbRing(g,c.x,c.y,PB_FIND['c'+c.k][2],110);PBS.lit();haptic([14,20,30]);g.fx.flash=Math.max(g.fx.flash,.3);if(st)st.finds=(st.finds||0)+1;pbJournalAdd(g,'c'+c.k);pbMark(g,'creature');g.cr=null;g.crNext=g.t+40+Math.random()*35;break;}
+    const st=g.st[g.turn],v=pbPts(g,7500,{flat:1});pbSay(g,'RARE FIND',PB_FIND['c'+c.k][0]+' · +'+v.toLocaleString(),'#e8d8ff',2000);pbSpark(g,c.x,c.y,PB_FIND['c'+c.k][2],18);pbRing(g,c.x,c.y,PB_FIND['c'+c.k][2],110);PBS.rare(c.k);haptic([14,20,30]);g.fx.flash=Math.max(g.fx.flash,.3);if(st)st.finds=(st.finds||0)+1;pbJournalAdd(g,'c'+c.k);pbMark(g,'creature');g.cr=null;g.crNext=g.t+40+Math.random()*35;break;}
 }
 function pbCreatureDraw(x,g,t){
   const c=g.cr;if(!c)return;const s=(g.t-c.t0)/c.life,a=Math.min(1,s*c.life/.9)*Math.min(1,(1-s)*c.life/1.2),col=PB_FIND['c'+c.k][2],fl=Math.sin(t*26)*.6+.4;
