@@ -5961,6 +5961,9 @@ async function runPresentation(A,W,frame){
         check('an event starts when its time has come, and it is in the Field Journal',!!C.ev&&Object.keys(F('pbJournal')()).some(k=>/^e\d$/.test(k)));
         C.ev.k='tilt';C.ev.dir=1;C.gx=150;{const b=C.balls[0];b.x=236;b.y=300;b.vx=0;b.vy=0;F('pbAdvance')(C,.02);check('with the floor tilted the ball drifts sideways',b.vx>1);}
         C.ev.k='moon';C.gx=0;C.gsMul=.55;{const b=C.balls[0];b.x=236;b.y=300;b.vx=0;b.vy=0;F('pbAdvance')(C,.02);const v1=b.vy;C.gsMul=1;b.x=236;b.y=300;b.vx=0;b.vy=0;F('pbAdvance')(C,.02);check('with the light ball gravity pulls less',v1<b.vy*.8);}
+        C.ev.k='tilt';C.ev.dir=1;C.ev.until=C.t+50;C.balls[0].y=300;F('pbEventTick')(C,.016);const gHigh=C.gx;C.balls[0].y=760;F('pbEventTick')(C,.016);const gLow=C.gx;C.balls[0].y=300;F('pbEventTick')(C,.016);
+        check('a tilt pushes the ball in the upper table only: near the flippers gravity is normal again',gHigh===150&&gLow===0&&C.gx===150);
+        C.ev.k='moon';C.balls[0].y=760;F('pbEventTick')(C,.016);const mLow=C.gsMul;C.balls[0].y=300;F('pbEventTick')(C,.016);check('the light ball is heavy again near the flippers',mLow===1&&C.gsMul===.55);C.gx=0;C.gsMul=1;
         C.gsMul=1;C.ghostT=C.t+5;{const st=C.st[0],s0=st.score;F('pbPts')(C,1000,{flat:1});const dg=st.score-s0;C.ghostT=0;const s1=st.score;F('pbPts')(C,1000,{flat:1});check('the shadow ball doubles the points',dg===2*(st.score-s1));}
         C.ev.until=C.t-1;F('pbEventTick')(C,.016);check('the event ends by itself and everything is back to normal',!C.ev&&C.gx===0&&C.gsMul===1&&C.ghostT===0);
         {const D=F('pbNew')();D.phase='play';D.room=null;D.wiz=null;D.net={on:true};D.evNext=0;D.balls=[{x:236,y:300,vx:0,vy:0,st:'play',id:9971,stuck:0,tr:[]}];F('pbEventTick')(D,.016);check('no events in an online game',!D.ev);}

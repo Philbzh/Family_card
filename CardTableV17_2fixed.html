@@ -6487,7 +6487,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=474;
+const APP_BUILD=475;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -13032,7 +13032,11 @@ function pbEventEnd(g){
 function pbEventTick(g,dt){
   if(g.net||g.room||g.wiz||g.phase!=='play')return;
   if(g.evNext==null)g.evNext=g.t+45+Math.random()*20;
-  if(g.ev){if(g.t>=g.ev.until){pbEventEnd(g);g.evNext=g.t+40+Math.random()*35;}return;}
+  if(g.ev){if(g.t>=g.ev.until){pbEventEnd(g);g.evNext=g.t+40+Math.random()*35;return;}
+    // the last stretch to the flippers is always normal: a tilt or a light ball only works in the upper part of the table
+    const low=g.balls.some(q=>q.st==='play'&&q.y>640);
+    if(g.ev.k==='tilt')g.gx=low?0:150*g.ev.dir;else if(g.ev.k==='moon')g.gsMul=low?1:.55;
+    return;}
   if(g.t<g.evNext||g.multi||!g.balls.some(b=>b.st==='play'))return;
   const k=PB_T.world|0,pool=PB_EVS.filter(e=>e.w.includes(k)),e=pool[Math.floor(Math.random()*pool.length)];if(!e)return;
   g.ev={k:e.k,until:g.t+10,t0:g.t,dir:Math.random()<.5?-1:1};
