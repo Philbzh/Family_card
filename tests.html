@@ -4933,20 +4933,23 @@ async function runPresentation(A,W,frame){
     G.lp=[mk(1,'Phil'),mk(2,'Anna')];G.lstart=0;lStartMatch();G.scr='table';
     let d=new DOMParser().parseFromString(rBingoTable(),'text/html');
     check('with a single ticket, no ticket tabs clutter the screen',!d.querySelector('.bg-ticket-tabs'));
-    check('with zero tokens, the power row still shows but every spend button is disabled',(()=>{
+    check('the powers stay folded behind one button',!!d.querySelector('[data-a="bg-powers"]')&&!d.querySelector('.bg-power-btn'));
+    G.bgPowersOpen=true;d=new DOMParser().parseFromString(rBingoTable(),'text/html');
+    check('with zero tokens, every spend button is disabled',(()=>{
       const btns=[...d.querySelectorAll('.bg-power-btn')];
       return btns.length===3&&btns.every(b=>b.disabled);
     })());
 
     bingoSetTicketsWanted(3);
     G.lp=[mk(1,'Phil'),mk(2,'Anna')];G.lstart=0;lStartMatch();G.scr='table';
-    G.lp[0].bgTokens=2;
+    G.lp[0].bgTokens=2;G.bgPowersOpen=true;
     d=new DOMParser().parseFromString(rBingoTable(),'text/html');
     check('with three tickets, three ticket tabs appear',d.querySelectorAll('.bg-ticket-tab').length===3);
     check('with tokens in hand, Free square and Swap are enabled',(()=>{
       const btns=[...d.querySelectorAll('.bg-power-btn')];
       return !btns[0].disabled&&!btns[1].disabled;
     })());
+    G.bgPowersOpen=false;
     bingoSetTicketsWanted(1); // leave the shared setting as found for every other suite
     W.eval('bgClearCaller')(); // see the cleanup note on the very first Bingo local-play suite
   });
@@ -11590,6 +11593,81 @@ async function runPresentation(A,W,frame){
       check('Ben\'s own move on a fresh screen goes through and passes the turn to Anna',seen.benMoved);
     });
   }
+
+  /* —— Bingo online: everybody taps at once, nothing may get lost —————— */
+  {
+    const G=W.eval('G'),F=n=>W.eval(n);
+    const oBgMark=F('oBgMark'),oBgClaim=F('oBgClaim'),oBgCallNext=F('oBgCallNext'),oBgFreshTickets=F('oBgFreshTickets'),rBingoTable=F('rBingoTable');
+    W.__keepSbBg=W.eval('_sb');
+    let DB=null,rivalTurns=0,rivalWrites=0;const clone=o=>JSON.parse(JSON.stringify(o));
+    W.__fakeSbBg={from:()=>({
+      select:()=>({eq:()=>({single:()=>Promise.resolve({data:DB?{state:clone(DB)}:null,error:DB?null:{message:'none'}})})}),
+      upsert:row=>{DB=clone(row.state);return Promise.resolve({error:null});},
+      update:row=>({eq:()=>({eq:(col,ts)=>({select:()=>{
+        // another player gets in first for the next `rivalTurns` writes
+        if(rivalTurns>0){rivalTurns--;rivalWrites++;DB._ts+=1;DB.rival=rivalWrites;}
+        if(String(DB._ts)!==String(ts))return Promise.resolve({data:[],error:null});
+        DB=clone(row.state);return Promise.resolve({data:[{id:'T'}],error:null});}})})})})};
+    const seen={};
+    try{
+      W.eval('_sb=window.__fakeSbBg');
+      const players=oBgFreshTickets([{id:'a',name:'Anna',avatar:A.AVATARS[0],totalScore:0},{id:'b',name:'Ben',avatar:A.AVATARS[1],totalScore:0}]);
+      const row=players[0].bgTickets[0].grid[0].filter(n=>n!==null);
+      DB={phase:'game',gameId:'bingo',host:'a',players,round:1,winner:null,_ts:Date.now()-5000,
+        bg:{calledNumbers:row.slice(),currentCall:row[4],currentCallAt:Date.now(),stageWinners:{line:null,twoLines:null,house:null},phase:'calling',nextCallAt:Date.now()+60000,lucky:[]}};
+      G.isOnline=true;G.selGame='bingo';G.roomId='T';G.myPid='a';G.isHost=false;G.srv=clone(DB);G.scr='table';G.bgPend=[];G.bgViewTicket=0;G.bgPower=null;
+      rivalTurns=3;
+      const taps=row.map(n=>oBgMark(n)); // five taps as fast as a finger goes, none awaited
+      const d=new DOMParser().parseFromString(rBingoTable(),'text/html');
+      seen.instant=d.querySelectorAll('.bg-cell.hit').length===5;
+      seen.claimAtOnce=!!d.querySelector('[data-a="bg-claim"][data-stage="line"]');
+      const claim=oBgClaim('line');
+      await Promise.all([...taps,claim]);
+      seen.marks=row.every(n=>DB.players[0].bgTickets[0].marked.filter(x=>x===n).length===1);
+      seen.rival=DB.rival===3;
+      seen.claim=!!DB.bg.stageWinners.line&&DB.bg.stageWinners.line.id==='a'&&DB.players[0].totalScore===1;
+      seen.pendingEmpty=(G.bgPend||[]).length===0;
+      // the shared caller loses a race too, and still calls exactly one number
+      DB.bg.nextCallAt=Date.now()-10;DB._ts+=1;G.srv=clone(DB);
+      const had=DB.bg.calledNumbers.length;rivalTurns=2;
+      await Promise.all([oBgCallNext(),oBgCallNext()]);
+      seen.oneCall=DB.bg.calledNumbers.length===had+1;
+    } finally {
+      W.eval('clearTimeout(_bgOnlineTimer);_bgOnlineTimer=null;_bgOnlineSig=null;clearTimeout(_bgPendTimer);_sb=window.__keepSbBg');
+      document.querySelectorAll('.bg-cheer').forEach(e=>e.remove());
+      G.isOnline=false;G.srv=null;G.scr='home';G.bgPend=[];
+      try{W.localStorage.removeItem('ct_online_session');W.localStorage.removeItem('ct_resume');}catch(e){}
+    }
+    suite('Bingo online never loses a tap when everybody taps at once',()=>{
+      check('a tapped number is stamped on screen at once, before the room has answered',seen.instant);
+      check('...and the claim button is there straight away',seen.claimAtOnce);
+      check('five quick taps all reach the room, each exactly once',seen.marks);
+      check('another player writing first does not get overwritten',seen.rival);
+      check('a claim made while taps are still saving goes through',seen.claim);
+      check('nothing is left waiting afterwards',seen.pendingEmpty);
+      check('two caller timers racing call exactly one number',seen.oneCall);
+    });
+  }
+
+  suite('Bingo table shows the board, who is close and who may speak',()=>{
+    const G=W.eval('G'),F=n=>W.eval(n),lStartMatch=F('lStartMatch'),rBingoTable=F('rBingoTable'),bgNeed=F('bgNeed');
+    G.isOnline=false;G.srv=null;G.selGame='bingo';
+    G.lp=[1,2].map(i=>({id:i,name:'P'+i,avatar:A.AVATARS[i-1],hand:[],totalScore:0,roundsWon:0,chips:1000}));G.lstart=0;lStartMatch();G.scr='table';
+    const t=G.lp[0].bgTickets[0],row=t.grid[0].filter(n=>n!==null);
+    check('a fresh ticket needs 5 for a line, 10 for two, 15 for bingo',bgNeed([t],1)===5&&bgNeed([t],2)===10&&bgNeed([t],3)===15);
+    t.marked=row.slice(0,4);G.bg.calledNumbers=row.slice(0,4);G.bg.currentCall=row[3];
+    check('four stamps in a row leaves one to go',bgNeed([t],1)===1);
+    const d=new DOMParser().parseFromString(rBingoTable(),'text/html');
+    check('the board holds all 90 numbers',d.querySelectorAll('.bg-board span').length===90);
+    check('exactly the called numbers are lit',d.querySelectorAll('.bg-board span.on').length===4);
+    check('the player one short is flagged',d.querySelector('.bg-race.hot')?.textContent.includes('P1 needs 1'));
+    check('the spoken call reads digit by digit',F('bgCallPhrase')(38)==='3 and 8, 38'&&F('bgCallPhrase')(7)==='On its own, number 7');
+    const keep=W.localStorage.getItem('ct_bg_voice');W.localStorage.removeItem('ct_bg_voice');
+    G.isOnline=true;G.isHost=false;const guest=F('bgVoiceOn')();G.isHost=true;const host=F('bgVoiceOn')();G.isOnline=false;G.isHost=false;
+    if(keep!=null)W.localStorage.setItem('ct_bg_voice',keep);
+    check('online only the host device speaks unless chosen otherwise',host&&!guest);
+    F('bgClearCaller')();
+  });
 
   /* —— Online Rematch and "Play another game" (awaits live at the top level: suite() callbacks are never awaited) —————— */
   {
