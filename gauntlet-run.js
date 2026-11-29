@@ -427,6 +427,7 @@ let rnOldCatalogue=null;
 function rnCatalogue(){
   const g=GAMES.find(x=>x.id==='gauntlet'),t=TOURS.gauntlet;
   if(!rnOldCatalogue)rnOldCatalogue={rules:g.rules,dur:g.dur,slides:t.slides};
+  g.hidden=!GT_LEGACY; // taken out of the game lists until the Hidden Realms game replaces it
   g.rules=GT_LEGACY?rnOldCatalogue.rules:RN_RULES;g.dur=GT_LEGACY?rnOldCatalogue.dur:'5–15 min';t.slides=GT_LEGACY?rnOldCatalogue.slides:RN_SLIDES;
 }
 
