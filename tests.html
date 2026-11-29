@@ -11695,6 +11695,27 @@ async function runPresentation(A,W,frame){
     });
   }
 
+  /* —— Hidden Realms: the door in the app and the page behind it —————— */
+  {
+    const F=n=>W.eval(n);
+    const page=await fetch('realms.html?t='+Date.now(),{cache:'no-store'});
+    const html=page.ok?await page.text():'';
+    const sandbox={};
+    try{
+      // the rules are pure functions at the top of the page's script
+      const a=html.indexOf('const LAST_TRACK'),b=html.indexOf('/* ═══ the figures');
+      Object.assign(sandbox,new Function(html.slice(a,b)+';return{ldNew,ldRoll,ldMove,ldMoves,ldBot,ldColor}')());
+    }catch(e){sandbox.error=String(e);}
+    suite('Hidden Realms is reachable from the app and its rules hold',()=>{
+      check('the home screen has a card that opens realms.html',F('homeRoomsHTML')().includes('href="realms.html"'));
+      check('so does the games page',F('rGamesCategoryTiles')().includes('href="realms.html"'));
+      check('the page exists and leads back to the app',page.ok&&html.includes('href="CardTableV17_2fixed.html"'));
+      let ended=0;
+      if(!sandbox.error)for(let t=0;t<60;t++){const g=sandbox.ldNew([[0,2],[0,1,2],[0,1,2,3]][t%3]);let n=0;while(g.winner==null&&n++<6000){if(g.phase==='roll')sandbox.ldRoll(g,1+Math.random()*6|0);else sandbox.ldMove(g,sandbox.ldBot(g));}if(g.winner!=null)ended++;}
+      check('sixty computer games all end with a winner',ended===60,sandbox.error||('ended '+ended));
+    });
+  }
+
   /* —— the app and its offline cache must carry the same build number —————— */
   {
     const sw=await (await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text();
