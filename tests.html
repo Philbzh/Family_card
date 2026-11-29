@@ -11594,6 +11594,97 @@ async function runPresentation(A,W,frame){
     });
   }
 
+  /* —— The Gauntlet, castle run: rules, one device, and two devices in one room —————— */
+  {
+    const G=W.eval('G'),F=n=>W.eval(n);
+    const rnNew=F('rnNew'),rnAct=F('rnAct'),lStartMatch=F('lStartMatch'),oRnDo=F('oRnDo');
+    suite('Castle run — the rules',()=>{
+      let r=rnNew(3,1,'t');
+      check('only the player on turn may roll',!rnAct(r,2,{t:'roll',d:4}));
+      check('the others may bet, the runner may not',rnAct(r,2,{t:'bet',v:'safe'})&&rnAct(r,3,{t:'bet',v:'caught'})&&!rnAct(r,1,{t:'bet',v:'safe'}));
+      check('nothing to stop before the first roll',!rnAct(r,1,{t:'stop'}));
+      rnAct(r,1,{t:'roll',d:4});
+      check('a roll moves the runner and the turn goes on',r.pos[0]===4&&r.cur===1&&r.phase==='running');
+      check('no betting once the run has started',!rnAct(r,2,{t:'bet',v:'caught'}));
+      check('a tap made for an earlier move is refused',!rnAct(r,1,{t:'roll',d:3,m:0}));
+      rnAct(r,1,{t:'stop'});
+      check('stopping keeps the steps, passes the turn and pays the right bet only',r.pos[0]===4&&r.cur===2&&r.coins[1]===1&&r.coins[2]===0);
+      rnAct(r,2,{t:'roll',d:6});rnAct(r,2,{t:'roll',d:1});
+      check('a 1 drags the runner back to where the turn began',r.pos[1]===0&&r.cur===3&&r.fx.event==='caught'&&r.stats.caught[1]===1);
+      r=rnNew(2,1,'t');r.shield[0]=true;rnAct(r,1,{t:'roll',d:2});rnAct(r,1,{t:'roll',d:1});
+      check('a shield blocks one 1',r.pos[0]===2&&r.cur===1&&!r.shield[0]);
+      r=rnNew(2,1,'t');rnAct(r,1,{t:'roll',d:5});
+      check('the catapult adds 4 and the turn goes on',r.pos[0]===9&&r.fx.event==='cata'&&r.cur===1);
+      r=rnNew(2,1,'t');r.pos[0]=6;r.bets={2:'safe'};rnAct(r,1,{t:'roll',d:3});
+      check('the trapdoor drops 4, ends the turn and pays nobody',r.pos[0]===5&&r.cur===2&&r.coins[1]===0);
+      r=rnNew(3,1,'t');r.pos=[10,30,2];rnAct(r,1,{t:'roll',d:3});
+      check('a swap trades places with the leading rival',r.pos[0]===30&&r.pos[1]===13&&r.cur===2&&r.fx.other===2);
+      r=rnNew(2,1,'t');r.pos[0]=38;rnAct(r,1,{t:'roll',d:6});
+      check('reaching the gate wins at once',r.phase==='over'&&r.win===1&&r.pos[0]===40&&!rnAct(r,2,{t:'roll',d:3}));
+      r=rnNew(2,1,'t');r.coins[1]=2;r.bets={2:'safe'};rnAct(r,1,{t:'roll',d:2});rnAct(r,1,{t:'stop'});
+      check('the third right bet turns into a shield',r.shield[1]&&r.coins[1]===0);
+      let ended=0;for(let g=0;g<40;g++){const x=rnNew(2+g%5,1,'s'+g);let n=0;while(x.phase!=='over'&&n++<3000){rnAct(x,x.cur,x.phase==='running'&&F('rnBotStops')(x,'sharp')?{t:'stop'}:{t:'roll',d:1+Math.random()*6|0});}if(x.phase==='over')ended++;}
+      check('forty bot games for 2 to 6 players all end',ended===40,'ended '+ended);
+    });
+
+    const seen={};
+    W.__keepSbRn=W.eval('_sb');
+    let DB=null;const clone=o=>JSON.parse(JSON.stringify(o));
+    W.__fakeSbRn={from:()=>({
+      select:()=>({eq:()=>({single:()=>Promise.resolve({data:DB?{state:clone(DB)}:null,error:DB?null:{message:'none'}})})}),
+      upsert:row=>{DB=clone(row.state);return Promise.resolve({error:null});},
+      update:row=>({eq:()=>({eq:(col,ts)=>({select:()=>{
+        if(String(DB._ts)!==String(ts))return Promise.resolve({data:[],error:null});
+        DB=clone(row.state);return Promise.resolve({data:[{id:'T'}],error:null});}})})})})};
+    try{
+      W.eval('GT_LEGACY=false;rnCatalogue()');
+      const g=F('GAMES').find(x=>x.id==='gauntlet');
+      seen.rules=g.rules.join(' ').includes('shadow')&&F('gtOptionsHTML')()==='';
+      G.isOnline=false;G.srv=null;G.selGame='gauntlet';G.gtInstant=true;
+      G.lp=['Phil','Anna'].map((n,i)=>({id:i+1,name:n,avatar:A.AVATARS[i],hand:[],totalScore:0}));G.lstart=0;lStartMatch();
+      W.render();
+      seen.local=!!G.rn&&!!document&&!!frame.contentDocument.querySelector('.game-run [data-a="rn-roll"]');
+      const waiting=3-G.rn.cur; // either player may start
+      seen.localBet=!!frame.contentDocument.querySelector('.game-run [data-a="rn-bet"][data-seat="'+waiting+'"]');
+      frame.contentDocument.querySelector('[data-a="rn-bet"][data-v="safe"]').click();
+      seen.betClick=G.rn.bets[waiting]==='safe';
+      frame.contentDocument.querySelector('[data-a="rn-roll"]').click();
+      seen.rollClick=G.rn.moves===1;
+      F('clearBotTurn')();
+      // online: two seats write at the same moment
+      W.eval('_sb=window.__fakeSbRn');
+      const players=[{id:'a',name:'Anna',avatar:A.AVATARS[0]},{id:'b',name:'Ben',avatar:A.AVATARS[1]},{id:'c',name:'Cleo',avatar:A.AVATARS[2]}];
+      DB={phase:'game',gameId:'gauntlet',host:'a',players,curIdx:0,rn:rnNew(3,1,'o'),winner:null,round:1,_ts:Date.now()-5000};
+      G.isOnline=true;G.roomId='T';G.myPid='b';G.srv=clone(DB);G.scr='table';
+      const one=oRnDo({t:'bet',v:'safe',turn:0});G.myPid='c';const two=oRnDo({t:'bet',v:'caught',turn:0});await Promise.all([one,two]);
+      seen.bets=DB.rn.bets[2]==='safe'&&DB.rn.bets[3]==='caught';
+      G.myPid='b';seen.wrongSeat=(await oRnDo({t:'roll',d:4,m:0}))===false&&DB.rn.moves===0;
+      W.render();seen.guest=!frame.contentDocument.querySelector('[data-a="rn-roll"]')&&!!frame.contentDocument.querySelector('[data-a="rn-bet"]');
+      G.myPid='a';await Promise.all([oRnDo({t:'roll',d:4,m:0}),oRnDo({t:'roll',d:4,m:0})]);
+      seen.once=DB.rn.pos[0]===4&&DB.rn.moves===1;
+      DB.rn.pos[0]=38;DB._ts+=1;await oRnDo({t:'roll',d:6,m:1});
+      seen.win=DB.winner==='a'&&DB.players[0].c4Result==='win'&&DB.players[0].rnPos===40;
+    }catch(e){seen.error=String(e&&e.stack||e);}
+    finally{
+      W.eval('rnReset();GT_LEGACY=true;rnCatalogue();_sb=window.__keepSbRn;_gtEndAt=0');
+      G.isOnline=false;G.srv=null;G.rn=null;G.scr='home';G.gtInstant=false;
+      try{W.localStorage.removeItem('ct_online_session');W.localStorage.removeItem('ct_resume');}catch(e){}
+    }
+    suite('Castle run — in the app, on one device and online',()=>{
+      check('no error on the way',!seen.error,seen.error);
+      check('the rules page describes the castle run and no ring-board modes are offered',seen.rules);
+      check('a local match opens the castle road with a roll button',seen.local);
+      check('...and a bet row for the player waiting',seen.localBet);
+      check('tapping a bet places it',seen.betClick);
+      check('tapping roll makes one move',seen.rollClick);
+      check('two bets written at the same moment both reach the room',seen.bets);
+      check('a waiting seat cannot roll',seen.wrongSeat);
+      check('...and its screen offers bets but no roll button',seen.guest);
+      check('a double tap rolls once',seen.once);
+      check('the winning roll closes the room with a winner',seen.win);
+    });
+  }
+
   /* —— Bingo online: everybody taps at once, nothing may get lost —————— */
   {
     const G=W.eval('G'),F=n=>W.eval(n);
@@ -13387,6 +13478,7 @@ frame.addEventListener('load',()=>{
   setTimeout(()=>{
     try{
       const W=frame.contentWindow;
+      W.eval('GT_LEGACY=true;rnCatalogue()'); // the ring-board suites test the older modes; the castle run has its own below
       const A=grab(W,UNDER_TEST);
       run(A,W);
       // Presentation tests drive the live app, so they run last and asynchronously.

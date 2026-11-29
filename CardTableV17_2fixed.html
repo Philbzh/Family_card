@@ -5018,6 +5018,7 @@ html[data-anim="full"] .app-sb-suit img{animation:emblemGlint 7s ease-in-out inf
 <script src="tablemind-blitz-questions-de.js"></script>
 <script src="tablemind-blitz.js"></script>
 <script src="tablemind-ui.js"></script>
+<script src="gauntlet-run.js"></script>
 <script src="tablemind-blitz-ui.js"></script>
 <script>
 'use strict';
@@ -5194,7 +5195,7 @@ function peerThinkTick(){
   let el=document.getElementById('peer-think');
   const st=G.srv;
   let who=null;
-  if(G.isOnline&&st&&st.phase==='game'&&!st.winner&&G.scr==='table'&&!PEER_NO_TURN.has(st.gameId)&&!(st.gameId==='tablemind'&&st.tm&&st.tm.phase==='blitz')&&!document.hidden){
+  if(G.isOnline&&st&&st.phase==='game'&&!st.winner&&G.scr==='table'&&!PEER_NO_TURN.has(st.gameId)&&!st.rn&&!(st.gameId==='tablemind'&&st.tm&&st.tm.phase==='blitz')&&!document.hidden){
     const p=(st.players||[])[st.curIdx||0];
     if(p&&p.id!==G.myPid&&!isPlayerAbsent(p.id,0))who=p;
   }
@@ -15548,6 +15549,7 @@ function rTourOv(){
   </div></div>`;
 }
 /* ═══════ TOURS END ═══════ */
+rnCatalogue();
 
 /* ═══════ TABLE STAGE ═══════
    One shared place for the big moments at the table. Every game already knew when something dramatic happened
@@ -18546,6 +18548,7 @@ function crOptionsHTML(){
 function gtMode(){let m='turbo';try{m=localStorage.getItem('ct_gt_mode')||'turbo';}catch(e){}return GT_MODES[m]?m:'turbo';}
 function gtSetMode(m){try{localStorage.setItem('ct_gt_mode',GT_MODES[m]?m:'classic');}catch(e){}}
 function gtOptionsHTML(){
+  if(!GT_LEGACY)return'';
   const m=gtMode();
   return`<div class="panel"><div class="panel-lbl">Which mode?</div><div class="hr-grid">${Object.entries(GT_MODES).map(([k,o])=>`<div class="hr-tog${m===k?' on':''}" data-a="gt-mode" data-m="${k}"><div class="hr-row"><span class="hr-nm">${o.name}</span><span class="hr-chk">${m===k?'✓':''}</span></div><span class="hr-desc">${o.txt}</span></div>`).join('')}</div></div>`;
 }
@@ -18615,6 +18618,8 @@ const GT_ITEMS={
   boost:{icon:'⚡',name:'Boost',txt:'Your next roll counts 5 more',w:3},
   clover:{icon:'🍀',name:'Clover',txt:'Cancels your next bust',w:2}};
 const GT_HAND=2,GT_ROCKET_RANGE=14,GT_ROCKET_BACK=8,GT_COMET_BACK=10,GT_BANANA_BACK=4,GT_BOOST=5;
+// The app offers the castle run (gauntlet-run.js). GT_LEGACY, declared there, brings back the ring-board modes below,
+// which are kept until the new game has been approved; their tests run with it switched on.
 const GT_MODES={turbo:{name:'Turbo',txt:'An item race with push-your-luck turns. Two runners each — the first to bring both home wins. Roll and keep rolling — a 1 busts the whole turn. Grab items from the boxes: rocket, comet, banana, boost, clover.',turbo:true},
   sprint:{name:'Sprint',txt:'Two runners each, the first one home wins. No traps, no events — instead the Sweep: two beams from the middle that everybody can see coming and that throw every runner in their zones back 6.',sprint:true},
   classic:{name:'Classic',txt:'Three traps each. A board event every 5–6 rounds: Storm, Open Gate, Lockdown, Blackout.'},
@@ -19599,6 +19604,8 @@ function gtMoment(gt,names){
 
 /* ── The Gauntlet: local (Play Together: one device, humans and/or bots) ── */
 function lDealGauntlet(){
+  if(!GT_LEGACY){lDealRun();return;}
+  G.rn=null;
   G.lp.forEach(p=>{p.totalScore=0;p.c4Result=null;p.gtHome=0;});
   G.gt=gtStart(gtNew(G.lp.length,gtMode()),(G.lstart%G.lp.length)+1);
   G.lcur=G.gt.cur-1;G.gtSeq=null;G.gtSel=null;G.gtChoose=null;G.gtSecret=null;G.gtDisarm=false;G.gtMoment='';
@@ -19657,6 +19664,7 @@ function gtBotItem(gt,seat,level){
   return null;
 }
 function botGauntletAct(p){
+  if(rnActive()){rnBotAct(p);return;}
   const gt=G.gt;if(!gt||gt.over||G.gtSeq)return;
   if(gt.phase==='roll'&&gt.turbo){
     if(gt.pushing){if(gtBotPush(gt,gt.cur,p.bot))gtDoLocal({t:'roll',d:[rnd(1,6),rnd(1,6)]});else gtDoLocal({t:'stop'});return;}
@@ -20210,7 +20218,8 @@ function oGtFinish(state){
 }
 // An away player: roll, then the simplest sensible move (or bank).
 async function oGtAuto(){
-  const state=await dbRead(G.roomId);if(!state||!state.gt||state.winner)return;
+  const state=await dbRead(G.roomId);if(state&&state.rn&&!state.winner){await oRnAuto(state);return;}
+  if(!state||!state.gt||state.winner)return;
   const gt=state.gt,seat=gt.cur;
   let ok;
   if(gt.phase==='roll')ok=gt.pushing?gtAct(gt,seat,{t:'stop'}):gtRoll(gt,seat,rnd(1,6),rnd(1,6));
@@ -20632,6 +20641,7 @@ function gtSecretScreen(gt,players,sec,seat,p,seq){
   </div>`;
 }
 function rGauntletTable(){
+  if(rnActive())return rRunTable();
   const online=G.isOnline,state=online?G.srv:null;
   const players=online?(state?.players||[]):G.lp;
   const gt=(online?state?.gt:G.gt)||gtStart(gtNew(players.length||2),1);
@@ -24642,7 +24652,7 @@ const BWFX={
 };
 function bwSeqBusy(){
   const g=G.isOnline&&G.srv&&G.srv.gameId;if(!g)return false;
-  return !!((g==='blackwater'&&G.bwSeq)||(g==='gauntlet'&&G.gtSeq)||(g==='abyss'&&G.abSeq)||(g==='wordspin'&&G.wsSeq)||(g==='chainreaction'&&G.crSeq)||(g==='mayhem'&&G.mhSeq));
+  return !!((g==='blackwater'&&G.bwSeq)||(g==='gauntlet'&&(G.gtSeq||rnSeq))||(g==='abyss'&&G.abSeq)||(g==='wordspin'&&G.wsSeq)||(g==='chainreaction'&&G.crSeq)||(g==='mayhem'&&G.mhSeq));
 }
 function bwVisible(svg){return !!svg&&!svg.closest('.bw-card.off')&&svg.getBoundingClientRect().width>0;}
 /* the sea itself: bubbles, smoke from damaged ships, rain, mist or sun-glints, always light and only while the table is on screen */
@@ -32162,6 +32172,7 @@ function botPendingSig(){
     return['c4',G.lcur,f.moves].join('|');
   }
   if(g==='gauntlet'){
+    if(rnActive()){const r=G.rn;return!r||r.phase==='over'||rnSeq?null:['rn',G.lcur,r.moves,r.phase].join('|');}
     const x=G.gt;if(!x||x.over||G.gtSeq)return null; // a move is still being shown
     return['gt',G.lcur,x.moves,x.phase,x.used.join(''),x.bonus].join('|');
   }
@@ -33010,10 +33021,11 @@ function onSrvCore(state){
           const wIdx=(state.players||[]).findIndex(p=>p.id===state.winner);if(wIdx>=0)fxSeatGlow(wIdx,'gold');
           if(state.winner===G.myPid){G.tw++;localStorage.setItem('ct_tw',G.tw);}
           addHistory({game:'gauntlet',winner:state.winnerName,winnerAvatar:state.winnerAv,date:new Date().toISOString(),players:(state.players||[]).map(p=>p.name),mode:'online',
-            moment:state.moment||`${state.winnerName} brought two runners home first.`,
-            stats:{cardsPlayed:G.matchStats.cardsPlayed,comebacks:G.matchStats.comebacks,reactions:G.matchStats.reactions,gt:gtStatsFor(state.gt,(state.players||[]).map(p=>p.name)),gtMode:state.gt.mode}});
-          _gtEndAt=Date.now()+2600;
-          setTimeout(()=>{if(G.isOnline&&G.srv&&G.srv.gameId==='gauntlet'&&G.srv.winner){G.scr='matchend';render();}},2650);
+            moment:state.moment||`${state.winnerName} won the Gauntlet.`,
+            stats:{cardsPlayed:G.matchStats.cardsPlayed,comebacks:G.matchStats.comebacks,reactions:G.matchStats.reactions,gt:state.gt?gtStatsFor(state.gt,(state.players||[]).map(p=>p.name)):undefined,gtMode:state.gt?state.gt.mode:'run'}});
+          const gtWait=state.rn?4200:2600; // the castle run still has the last dash to show
+          _gtEndAt=Date.now()+gtWait;
+          setTimeout(()=>{if(G.isOnline&&G.srv&&G.srv.gameId==='gauntlet'&&G.srv.winner){G.scr='matchend';render();}},gtWait+50);
         }
         if(Date.now()<_gtEndAt){G.scr='table';render();return;}
         G.scr='matchend';render();return;
@@ -38022,7 +38034,7 @@ function oStartGame(rs){
         const players=rs.players.slice(0,6).map(p=>({...p,totalScore:0,c4Result:null,gtHome:0}));
         const first=rnd(1,players.length);
         const gs={phase:'game',gameId:'gauntlet',host:rs.host,hr:rs.hr||G.hr,players,curIdx:first-1,
-          gt:gtStart(gtNew(players.length,gtMode()),first),winner:null,winnerName:null,winnerAv:null,lastAct:'',round:1,_ts:Date.now()};
+          ...(GT_LEGACY?{gt:gtStart(gtNew(players.length,gtMode()),first)}:{rn:rnNew(players.length,first)}),winner:null,winnerName:null,winnerAv:null,lastAct:'',round:1,_ts:Date.now()};
         G.srv=gs;dbWrite(G.roomId,gs).then(()=>{G.gp++;localStorage.setItem('ct_gp',G.gp);});
         return;
       }
@@ -39919,6 +39931,7 @@ function matchMoment(sorted){
 }
 // A small table of what happened in a Gauntlet game, one row per player.
 function gtResultsHTML(){
+  if(rnActive())return'';
   const gt=G.isOnline?(G.srv&&G.srv.gt):G.gt,players=G.isOnline?(G.srv&&G.srv.players)||[]:G.lp;
   if(!gt||!gt.stats)return'';
   const s=gt.stats;
@@ -40002,11 +40015,11 @@ function rMatchEnd(){
   const c4Draw=isC4&&players.every(p=>p.c4Result==='draw');
   const chipGame=isPoker()||G.selGame==='blackjack'||G.selGame==='roulette'||G.selGame==='slots';
   const sorted=[...players].sort((a,b)=>isTN?tnRankKey(b)-tnRankKey(a):isSK?skRankKey(b)-skRankKey(a):isSB?stbRankKey(a)-stbRankKey(b):isHB?hbRankKey(b)-hbRankKey(a):isSM?smRank(b)-smRank(a):isLD?((b.dice?.length||0)-(a.dice?.length||0)||(b.ldOutAt||0)-(a.ldOutAt||0)):isBattle?((b.hand?.length||0)-(a.hand?.length||0)):chipGame?((b.chips||0)-(a.chips||0)):((b.totalScore||0)-(a.totalScore||0)));
-  const rows=sorted.map((p,i)=>`<div class="sr${i===0?' win':''}"><span class="sr-rank">${rankMark(i)}</span><span class="sr-av">${avHTML(p.avatar)}</span><span class="sr-name">${esc(p.name)}</span><span class="sr-delta" style="color:var(--paper3);">${isPS?esc(p.psLine||''):isWS?wsFmt(p.totalScore||0)+' points':isTM?tmEur(p.totalScore||0):isBW?((p.bwLeft||0)+' ship'+((p.bwLeft||0)!==1?'s':'')+' left'):isAB?(p.abPos>=100?'reached the top':'square '+(p.abPos||0)):isGT?(p.gtHome===1?'1 runner home':(p.gtHome||0)+' runners home'):isCR?(p.crRank===1?'last one standing':'knocked out on move '+(p.crOutAt||'?')):isSK?(p.sk&&p.sk.out?'out of discs':((p.sk&&(p.sk.hand.length+p.sk.stack.length))||0)+' discs left'):isTN?((p.tnCol||0)+' collapse'+((p.tnCol||0)!==1?'s':'')):isSB?(p.stbTiles===0?'shut the box!':(p.stbTiles||0)+' tile'+((p.stbTiles||0)!==1?'s':'')+' up'):(p.roundsWon||0)+' win'+((p.roundsWon||0)!==1?'s':'')}</span>${isC4?'<span class="sr-pts">'+(p.c4Result==='win'?'🏆':p.c4Result==='draw'?'½':'—')+'</span>':''}<span class="sr-pts"${isC4?' hidden':''} data-count="${isSK?((p.sk&&p.sk.pts)||0):isSB?(p.stbScore||0):isHB?(p.strikes||0):isSM?(p.order||[]).length:isLD?(p.dice?.length||0):isBattle?(p.hand?.length||0):chipGame?p.chips:(p.totalScore||0)}" data-count-suffix="${isSK?' ⭐':isSB?' pts':isHB?' 💥':isSM?' 🚩 · '+(p.cr||0)+' 💎':isLD?' 🎲':isBattle?' cards':chipGame?'c':''}">${isSK?((p.sk&&p.sk.pts)||0)+' ⭐':isSB?(p.stbScore||0)+' pts':isHB?(p.strikes||0)+' 💥':isSM?(p.order||[]).length+' 🚩 · '+(p.cr||0)+' 💎':isLD?(p.dice?.length||0)+' 🎲':isBattle?(p.hand?.length||0)+' cards':chipGame?p.chips+'c':p.totalScore||0}</span></div>`).join('');
+  const rows=sorted.map((p,i)=>`<div class="sr${i===0?' win':''}"><span class="sr-rank">${rankMark(i)}</span><span class="sr-av">${avHTML(p.avatar)}</span><span class="sr-name">${esc(p.name)}</span><span class="sr-delta" style="color:var(--paper3);">${isPS?esc(p.psLine||''):isWS?wsFmt(p.totalScore||0)+' points':isTM?tmEur(p.totalScore||0):isBW?((p.bwLeft||0)+' ship'+((p.bwLeft||0)!==1?'s':'')+' left'):isAB?(p.abPos>=100?'reached the top':'square '+(p.abPos||0)):isGT?(rnActive()?rnResultsText(p):p.gtHome===1?'1 runner home':(p.gtHome||0)+' runners home'):isCR?(p.crRank===1?'last one standing':'knocked out on move '+(p.crOutAt||'?')):isSK?(p.sk&&p.sk.out?'out of discs':((p.sk&&(p.sk.hand.length+p.sk.stack.length))||0)+' discs left'):isTN?((p.tnCol||0)+' collapse'+((p.tnCol||0)!==1?'s':'')):isSB?(p.stbTiles===0?'shut the box!':(p.stbTiles||0)+' tile'+((p.stbTiles||0)!==1?'s':'')+' up'):(p.roundsWon||0)+' win'+((p.roundsWon||0)!==1?'s':'')}</span>${isC4?'<span class="sr-pts">'+(p.c4Result==='win'?'🏆':p.c4Result==='draw'?'½':'—')+'</span>':''}<span class="sr-pts"${isC4?' hidden':''} data-count="${isSK?((p.sk&&p.sk.pts)||0):isSB?(p.stbScore||0):isHB?(p.strikes||0):isSM?(p.order||[]).length:isLD?(p.dice?.length||0):isBattle?(p.hand?.length||0):chipGame?p.chips:(p.totalScore||0)}" data-count-suffix="${isSK?' ⭐':isSB?' pts':isHB?' 💥':isSM?' 🚩 · '+(p.cr||0)+' 💎':isLD?' 🎲':isBattle?' cards':chipGame?'c':''}">${isSK?((p.sk&&p.sk.pts)||0)+' ⭐':isSB?(p.stbScore||0)+' pts':isHB?(p.strikes||0)+' 💥':isSM?(p.order||[]).length+' 🚩 · '+(p.cr||0)+' 💎':isLD?(p.dice?.length||0)+' 🎲':isBattle?(p.hand?.length||0)+' cards':chipGame?p.chips+'c':p.totalScore||0}</span></div>`).join('');
   const ms=G.matchStats;
   const ahr=ahIs(G.isOnline?G.srv?.gameId:G.selGame)?ahResultStats():null;
   const ahPool=(G.isOnline?G.srv?.gameId:G.selGame)==='pool',ahPong=(G.isOnline?G.srv?.gameId:G.selGame)==='pong',ahInv=(G.isOnline?G.srv?.gameId:G.selGame)==='invaders';
-  const statChips=isTM?tmChipsHTML():isWS?wsChipsHTML():(G.selGame==='bowling'&&G.blResult)?blChipsHTML():(G.selGame==='archery'&&G.acResult)?acChipsHTML():(G.selGame==='clay'&&G.clResult)?clChipsHTML():(G.selGame==='precision'&&G.psResult)?psChipsHTML():(G.selGame==='pinball'&&G.pbResult)?pbChipsHTML():fgIs(G.isOnline?G.srv?.gameId:G.selGame)&&G.fgResult?fgChipsHTML():ahr?`<div class="tonight-stats">
+  const statChips=isGT&&rnActive()?rnChipsHTML():isTM?tmChipsHTML():isWS?wsChipsHTML():(G.selGame==='bowling'&&G.blResult)?blChipsHTML():(G.selGame==='archery'&&G.acResult)?acChipsHTML():(G.selGame==='clay'&&G.clResult)?clChipsHTML():(G.selGame==='precision'&&G.psResult)?psChipsHTML():(G.selGame==='pinball'&&G.pbResult)?pbChipsHTML():fgIs(G.isOnline?G.srv?.gameId:G.selGame)&&G.fgResult?fgChipsHTML():ahr?`<div class="tonight-stats">
     <div class="tonight-stat"><div class="ts-val">${ahr.team?(ahr.score[0]+ahr.score[1]):ahr.score[0]+'–'+ahr.score[1]}</div><div class="ts-lbl">${ahr.team?'👾 Team score · wave '+ahr.wave:ahPool?'🎱 Balls potted':'🏒 Final score'}</div></div>
     <div class="tonight-stat"><div class="ts-val">${ahr.fastest||'–'}</div><div class="ts-lbl">${ahPool?'📏 Longest pot (cm)':ahInv?'🔥 Best combo (hits)':ahPong?'⚡ Top ball speed (km/h)':'⚡ Fastest shot (km/h)'}</div></div>
     <div class="tonight-stat"><div class="ts-val">${ahr.bestRally||'–'}</div><div class="ts-lbl">${ahPool?'🎱 Best run (balls)':ahInv?'👾 Aliens destroyed':'🔁 Longest rally'}</div></div>
@@ -41054,6 +41067,7 @@ document.addEventListener('click',e=>{
   else if(a==='guest-toggle'){G.guestGame=!G.guestGame;SFX.chip();render();}
   else if(/^bw(dbg|cell|dep|ship|decoytool|minetool|rotate|auto|quick|clear|ready|tab|assist|fire|cancel|tool|scan|torpset|launch|silent|reppick|reprotate|rep|repgo|bot|rp|finale)$/.test(a)){bwTap(a,t);}
   else if(/^gt(roll|die|sum|bonus|skip|bank|reroll|run|shield|item|stop|dare|safe|revenge|go|cancel|secret|secretopen|secretclose|type|slot|place|disarmmode|disarm|recover)$/.test(a)){gtTap(a,t);}
+  else if(/^rn-(roll|stop|bet)$/.test(a)){rnTap(a,t);}
   else if(a==='ah-ready'){ahReadyTap();}
   else if(a==='ah-mode'){ahSetMode(t.getAttribute('data-m'));}
   else if(a==='pl-assist'){plNext();}
