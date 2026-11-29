@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Gauntlet Run (prototype)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#0d0a1e;color:#fff;font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:18px;font-weight:800}
+button:active{transform:scale(.96)}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.layer{position:fixed;inset:0;display:flex;flex-direction:column;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
+.layer button,.card{pointer-events:auto}
+#race{position:relative;height:46px;margin:4px 26px 0;flex-shrink:0}
+#race::before{content:"";position:absolute;left:0;right:0;top:19px;height:9px;border-radius:9px;background:rgba(255,255,255,.18)}
+#race b{position:absolute;right:-24px;top:7px;font-size:26px}
+#race span{position:absolute;top:3px;width:40px;height:40px;margin-left:-20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:23px;border:3px solid;background:#17122e;transition:left .35s}
+#race span.on{transform:scale(1.2);z-index:2}
+#banner{text-align:center;font-size:clamp(22px,4.4vw,38px);font-weight:900;margin-top:10px;text-shadow:0 3px 12px #000}
+#banner small{display:block;font-size:.55em;opacity:.85}
+.grow{flex:1}
+#controls{display:flex;flex-direction:column;gap:12px;align-items:center}
+.row{display:flex;gap:14px;width:100%;max-width:760px;justify-content:center}
+.big{flex:1;min-height:104px;font-size:clamp(24px,5vw,40px);box-shadow:0 8px 0 rgba(0,0,0,.4)}
+.go{background:linear-gradient(#ffd84d,#ff9d1f);color:#2b1500}
+.safe{background:linear-gradient(#5fe0a0,#1c9e63);color:#022414}
+#bets{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:900px}
+.bet{pointer-events:auto;display:flex;align-items:center;gap:6px;background:rgba(10,6,28,.85);border:2px solid;border-radius:16px;padding:6px 8px;font-weight:700}
+.bet button{min-width:52px;min-height:48px;font-size:22px;background:rgba(255,255,255,.12)}
+.bet button.sel{background:#fff;box-shadow:0 0 14px #fff}
+#die{position:fixed;left:50%;top:38%;width:150px;height:150px;margin:-75px;border-radius:30px;background:#fff;color:#1b1235;font-size:96px;font-weight:900;display:none;align-items:center;justify-content:center;box-shadow:0 18px 50px #000a}
+#die.show{display:flex}
+#die.spin{animation:spin .16s linear infinite}
+#die.one{background:#ff3b3b;color:#fff}
+@keyframes spin{0%{transform:rotate(-14deg) scale(1.05)}50%{transform:rotate(14deg) scale(.92)}100%{transform:rotate(-14deg) scale(1.05)}}
+#shout{position:fixed;left:0;right:0;top:24%;text-align:center;font-size:clamp(48px,11vw,110px);font-weight:900;pointer-events:none;opacity:0;text-shadow:0 6px 0 #000,0 0 40px #000}
+#shout.show{animation:shout 1.3s ease-out forwards}
+@keyframes shout{0%{transform:scale(.2);opacity:0}15%{transform:scale(1.15);opacity:1}75%{opacity:1}100%{transform:scale(1);opacity:0}}
+#beast{position:fixed;left:50%;top:50%;font-size:min(80vw,70vh);transform:translate(-50%,-50%) scale(0);pointer-events:none;filter:drop-shadow(0 0 60px #ff0000)}
+#beast.show{animation:beast 1.5s ease-in forwards}
+@keyframes beast{0%{transform:translate(-50%,-50%) scale(.05)}45%{transform:translate(-50%,-50%) scale(1.05) rotate(-6deg)}60%{transform:translate(-50%,-50%) scale(1.2) rotate(6deg)}100%{transform:translate(-50%,-50%) scale(2.4);opacity:0}}
+#red{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 140px 60px #d0001c;opacity:0;transition:opacity .4s}
+.shake{animation:shake .5s linear 2}
+@keyframes shake{0%,100%{translate:0 0}20%{translate:-16px 8px}40%{translate:14px -10px}60%{translate:-10px -6px}80%{translate:12px 8px}}
+#screen{position:fixed;inset:0;background:radial-gradient(circle at 50% 20%,#3b2272,#0d0a1e 70%);display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px}
+.card{width:100%;max-width:620px;margin:auto;display:flex;flex-direction:column;gap:14px;text-align:center}
+.card h1{font-size:clamp(40px,9vw,72px);line-height:1}
+.card p{font-size:20px;line-height:1.45;opacity:.92}
+.seat{display:flex;gap:10px}
+.seat i{font-style:normal;font-size:34px;width:60px;border-radius:16px;border:3px solid;display:flex;align-items:center;justify-content:center}
+.seat input{flex:1;min-width:0;font:inherit;font-size:24px;font-weight:700;border-radius:16px;border:0;padding:12px 16px;background:#fff;color:#1b1235;user-select:text;-webkit-user-select:text}
+.sub{background:rgba(255,255,255,.14);min-height:52px;font-size:20px;flex:1}
+#mute{position:fixed;right:12px;bottom:calc(50% - 26px);width:52px;height:52px;background:rgba(0,0,0,.4);font-size:24px;z-index:3}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="layer">
+  <div id="race"></div>
+  <div id="banner"></div>
+  <div class="grow"></div>
+  <div id="controls"></div>
+</div>
+<div id="red"></div><div id="die"></div><div id="beast">🐉</div><div id="shout"></div>
+<button id="mute" aria-label="Sound on or off">🔊</button>
+<div id="screen"></div>
+<script>
+'use strict';
+const END=40, BETS_FOR_SHIELD=3;
+const HEROES=[['🦊','#ff7a3d'],['🐼','#7fe3ff'],['🐯','#ffd23d'],['🐸','#6dec6d'],['🦄','#ff8ae2'],['🐧','#b39bff']];
+const TILES={5:'cata',9:'trap',13:'swap',17:'cata',21:'trap',25:'swap',28:'cata',32:'trap',35:'swap',37:'trap'};
+const ICON={cata:'🚀',trap:'🕳️',swap:'🔀'};
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms*(S.fast?.02:1)));
+const S={players:[],cur:0,start:0,busy:false,phase:'setup',bets:{},names:['Anna','Ben','Mia','Leo'],snd:true,fast:false,game:0,forced:[]};
+
+/* ── sound ── */
+let ac=null;
+function tone(f,d,type='triangle',v=.18,to,delay=0){
+  if(!S.snd)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+    const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+    if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);}catch(e){}
+}
+const SFX={
+  tick:()=>tone(300+Math.random()*300,.06,'square',.08),
+  step:i=>tone(330*Math.pow(1.06,i),.12),
+  roar:()=>{tone(180,1.3,'sawtooth',.35,40);tone(95,1.4,'square',.25,35,.1);},
+  up:()=>tone(250,.6,'sine',.25,1400),
+  down:()=>tone(700,.7,'sine',.25,90),
+  safe:()=>[523,659,784].forEach((f,i)=>tone(f,.22,'triangle',.2,null,i*.1)),
+  win:()=>[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,.35,'triangle',.25,null,i*.15)),
+  heart:()=>{tone(60,.18,'sine',.5);tone(55,.2,'sine',.4,null,.2);}
+};
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}}
+
+/* ── world ── */
+const PTS=Array.from({length:END+1},(_,i)=>({x:Math.sin(i*.55)*230,y:-i*125}));
+const cv=$('cv'),cx=cv.getContext('2d');
+let W=0,H=0,cam={x:0,y:0,z:1},parts=[],monster=null;
+function resize(){const r=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);}
+addEventListener('resize',resize);resize();
+const posOf=v=>{const a=Math.max(0,Math.min(END,Math.floor(v))),b=Math.min(END,a+1),t=Math.max(0,Math.min(1,v-a));return{x:PTS[a].x+(PTS[b].x-PTS[a].x)*t,y:PTS[a].y+(PTS[b].y-PTS[a].y)*t};};
+function burst(v,n,cols){const p=posOf(v);for(let i=0;i<n;i++)parts.push({x:p.x,y:p.y,vx:(Math.random()-.5)*14,vy:-Math.random()*14-2,l:60+Math.random()*50,c:cols[i%cols.length],s:5+Math.random()*9});}
+function emoji(t,x,y,s){cx.font=s+'px serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.fillText(t,x,y);}
+function draw(time){
+  const p=S.players[S.cur],f=p?posOf(p.show):{x:0,y:-300};
+  const near=p&&p.show>END-9&&S.phase!=='over';
+  const z=Math.min(1.25,Math.max(.62,W/760))*(near?1.25:1);
+  cam.x+=(f.x*.6-cam.x)*.08;cam.y+=(f.y-cam.y)*.09;cam.z+=(z-cam.z)*.04;
+  const sky=cx.createLinearGradient(0,0,0,H),k=p?p.show/END:0;
+  sky.addColorStop(0,`hsl(${255+k*80},55%,${14+k*14}%)`);sky.addColorStop(1,`hsl(${230+k*60},60%,8%)`);
+  cx.fillStyle=sky;cx.fillRect(0,0,W,H);
+  for(let i=0;i<70;i++){const x=(i*173)%W,y=((i*97-cam.y*.15)%H+H)%H;cx.globalAlpha=.25+.25*Math.sin(time/500+i);cx.fillStyle='#fff';cx.fillRect(x,y,3,3);}
+  cx.globalAlpha=1;cx.save();cx.translate(W/2,H*.52);cx.scale(cam.z,cam.z);cx.translate(-cam.x,-cam.y);
+  for(let i=0;i<26;i++){const y=-i*210;emoji(i%3?'🌲':'🪨',(i%2?1:-1)*(390+(i*41)%90),y,86);}
+  cx.lineCap='round';cx.lineJoin='round';
+  const path=()=>{cx.beginPath();PTS.forEach((q,i)=>i?cx.lineTo(q.x,q.y):cx.moveTo(q.x,q.y));};
+  path();cx.strokeStyle='rgba(0,0,0,.45)';cx.lineWidth=96;cx.stroke();
+  path();cx.strokeStyle='#8a6a45';cx.lineWidth=74;cx.stroke();
+  PTS.forEach((q,i)=>{
+    if(i===END)return;const t=TILES[i];
+    cx.beginPath();cx.arc(q.x,q.y,t?47:32,0,7);
+    cx.fillStyle=t==='cata'?'#ff9d1f':t==='trap'?'#2a1640':t==='swap'?'#2f9bff':i%2?'#f3dfb2':'#e6c98f';cx.fill();
+    if(t){cx.lineWidth=6;cx.strokeStyle='#fff';cx.stroke();emoji(ICON[t],q.x,q.y,50);}
+    else{cx.fillStyle='#5a3f1d';cx.font='800 22px system-ui';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(i||'GO',q.x,q.y);}
+  });
+  emoji('🏰',PTS[END].x,PTS[END].y-50,190);
+  // where this turn started: the spot a runner is dragged back to
+  if(p&&S.phase!=='over'&&p.show>S.start+.3){const q=posOf(S.start);cx.globalAlpha=.45;emoji(HEROES[p.h][0],q.x,q.y,70);cx.globalAlpha=1;emoji('⛺',q.x+62,q.y,40);}
+  S.players.map((q,i)=>({q,i})).sort((a,b)=>(a.i===S.cur)-(b.i===S.cur)).forEach(({q,i})=>{
+    const on=i===S.cur,w=posOf(q.show),off=on?0:((i%3)-1)*46,bob=Math.abs(Math.sin(time/(on?180:500)+i))*(on?18:5)+(q.hop||0);
+    cx.fillStyle='rgba(0,0,0,.35)';cx.beginPath();cx.ellipse(w.x+off,w.y+8,on?40:26,on?13:9,0,0,7);cx.fill();
+    cx.beginPath();cx.arc(w.x+off,w.y-34-bob,on?55:34,0,7);cx.fillStyle=HEROES[q.h][1];cx.globalAlpha=on?1:.85;cx.fill();
+    emoji(HEROES[q.h][0],w.x+off,w.y-31-bob,on?76:46);
+    if(q.shield)emoji('🛡️',w.x+off+44,w.y-70-bob,34);
+    cx.font='900 24px system-ui';cx.lineWidth=6;cx.strokeStyle='#000';cx.strokeText(q.name,w.x+off,w.y-(on?108:80)-bob);cx.fillStyle='#fff';cx.fillText(q.name,w.x+off,w.y-(on?108:80)-bob);
+    cx.globalAlpha=1;
+  });
+  if(monster){const w=posOf(monster.v);emoji('🐉',w.x,w.y-60+Math.sin(time/80)*12,180);}
+  parts=parts.filter(a=>--a.l>0);parts.forEach(a=>{a.x+=a.vx;a.y+=a.vy;a.vy+=.45;cx.fillStyle=a.c;cx.fillRect(a.x,a.y,a.s,a.s);});
+  cx.restore();
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+/* ── screen text ── */
+function shout(t,col){const e=$('shout');e.textContent=t;e.style.color=col||'#fff';e.classList.remove('show');void e.offsetWidth;e.classList.add('show');}
+function shake(){document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake');}
+function banner(a,b){const e=$('banner');e.textContent=a;if(b){const s=document.createElement('small');s.textContent=b;e.appendChild(s);}}
+function race(){
+  $('race').innerHTML='<b>🏰</b>'+S.players.map((p,i)=>`<span class="${i===S.cur?'on':''}" style="left:${p.pos/END*100}%;border-color:${HEROES[p.h][1]}">${HEROES[p.h][0]}</span>`).join('');
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function controls(){
+  const c=$('controls'),p=S.players[S.cur];
+  if(S.busy||S.phase==='over'||!p){c.innerHTML='';return;}
+  if(S.phase==='ready'){
+    c.innerHTML=`<div id="bets">${S.players.map((q,i)=>i===S.cur?'':`<div class="bet" style="border-color:${HEROES[q.h][1]}">${HEROES[q.h][0]} ${esc(q.name)} ${'🪙'.repeat(q.coins)}
+      <button data-bet="${i}" data-v="safe" class="${S.bets[i]==='safe'?'sel':''}" aria-label="${esc(q.name)} bets: gets home safe">⛺</button>
+      <button data-bet="${i}" data-v="caught" class="${S.bets[i]==='caught'?'sel':''}" aria-label="${esc(q.name)} bets: gets caught">🐉</button></div>`).join('')}</div>
+      <div class="row"><button class="big go" data-a="roll">🎲 ${esc(p.name)}, roll!</button></div>`;
+  }else{
+    const n=p.pos-S.start;
+    c.innerHTML=`<div class="row"><button class="big safe" data-a="stop">⛺ Stop safe<br><small>keep ${n>=0?'+':''}${n}</small></button><button class="big go" data-a="roll">🎲 Run on!</button></div>`;
+  }
+}
+function refresh(){
+  const p=S.players[S.cur];if(!p)return;
+  race();
+  if(S.phase==='ready')banner(`${HEROES[p.h][0]} ${p.name}'s turn`,'Others: will they get back to camp ⛺, or will the dragon 🐉 catch them?');
+  if(S.phase==='running')banner(`${p.pos-S.start} steps at risk · ${END-p.pos} to the castle`,'Roll a 1 and the dragon drags you back to your tent.');
+  controls();
+}
+
+/* ── game ── */
+async function walk(p,to,slow){
+  const from=p.pos,dir=Math.sign(to-from);
+  for(let v=from;v!==to;v+=dir){
+    const final=slow&&v+1>=END-7;
+    if(final)SFX.heart();
+    const dur=(final?520:210)*(S.fast?.02:1),t0=performance.now();
+    await new Promise(res=>{const f=()=>{const t=Math.min(1,(performance.now()-t0)/dur);p.show=v+dir*t;p.hop=Math.sin(t*Math.PI)*60;t<1?setTimeout(f,16):res();};f();});
+    p.pos=v+dir;SFX.step(Math.abs(p.pos-from));race();
+  }
+  p.show=p.pos;p.hop=0;
+}
+// bets pay out when the run is over: 'safe' or 'caught'
+function payBets(result){
+  const won=[];
+  for(const i in S.bets){if(S.bets[i]!==result)continue;const q=S.players[i];q.coins++;won.push(q.name);if(q.coins>=BETS_FOR_SHIELD&&!q.shield){q.coins-=BETS_FOR_SHIELD;q.shield=true;won[won.length-1]+=' (new shield 🛡️)';}}
+  S.bets={};return won;
+}
+async function endTurn(result){
+  const won=payBets(result);
+  if(won.length){banner('Good bet! 🪙',won.join(', '));await sleep(1600);}
+  S.cur=(S.cur+1)%S.players.length;S.start=S.players[S.cur].pos;S.phase='ready';S.busy=false;refresh();
+}
+async function win(p){
+  S.phase='over';S.busy=false;controls();const game=S.game;
+  banner(`👑 ${p.name} wins!`);shout('WINNER!','#ffd84d');SFX.win();buzz([80,60,80,60,200]);
+  for(let i=0;i<8&&game===S.game;i++){burst(END-Math.random()*2,60,['#ffd84d','#ff5ac8','#5fe0ff','#6dec6d']);await sleep(330);}
+  if(game!==S.game)return;
+  $('controls').innerHTML='<div class="row"><button class="big go" data-a="again">Play again</button><button class="big safe" data-a="setup">Players</button></div>';
+}
+async function roll(){
+  if(S.busy||S.phase==='over')return;
+  const p=S.players[S.cur];S.busy=true;
+  if(S.phase==='ready'){S.start=p.pos;S.phase='running';}
+  controls();
+  const die=$('die');die.className='show spin';
+  const near=END-p.pos<=8;
+  for(let i=0;i<(near?16:8);i++){die.textContent=1+Math.floor(Math.random()*6);SFX.tick();if(near&&i%4===0)SFX.heart();await sleep(near?110:75);}
+  const n=S.forced.length?S.forced.shift():1+Math.floor(Math.random()*6);
+  die.textContent=n;die.className=n===1?'show one':'show';
+  await sleep(n===1?500:600);die.className='';
+  if(n===1)return caught(p);
+  await walk(p,Math.min(END,p.pos+n),true);
+  if(p.pos>=END){payBets('safe');return win(p);}
+  const t=TILES[p.pos];
+  if(t==='cata'){shout('CATAPULT!','#ffb13d');SFX.up();burst(p.pos,50,['#ff9d1f','#fff']);await sleep(450);await walk(p,Math.min(END,p.pos+4),false);if(p.pos>=END){payBets('safe');return win(p);}}
+  else if(t==='trap'){shout('TRAPDOOR!','#c58bff');SFX.down();shake();buzz(120);await sleep(550);await walk(p,p.pos-4,false);S.busy=false;banner('Down you go…','Your turn ends here.');await sleep(1100);S.busy=true;return endTurn('none');}
+  else if(t==='swap'){
+    const rivals=S.players.filter(q=>q!==p),q=rivals.reduce((a,b)=>b.pos>a.pos?b:a);
+    shout('SWAP!','#6cc4ff');SFX.up();await sleep(600);
+    const a=p.pos,b=q.pos;p.pos=p.show=b;q.pos=q.show=a;burst(a,40,['#6cc4ff','#fff']);burst(b,40,['#6cc4ff','#fff']);race();
+    banner(`${p.name} swaps places with ${q.name}!`,b>a?'What a jump!':'Ouch…');await sleep(1500);
+    return endTurn('safe');
+  }
+  S.busy=false;refresh();
+}
+async function caught(p){
+  const red=$('red');red.style.opacity=1;
+  const beast=$('beast');beast.classList.remove('show');void beast.offsetWidth;beast.classList.add('show');
+  SFX.roar();shake();buzz([200,80,300]);
+  await sleep(900);
+  if(p.shield){p.shield=false;red.style.opacity=0;shout('BLOCKED! 🛡️','#7fe3ff');SFX.safe();await sleep(1200);S.busy=false;refresh();return;}
+  shout('CAUGHT!','#ff5252');monster={v:p.pos+1.5};
+  await sleep(700);
+  if(p.pos>S.start){const gap=1.5;const timer=setInterval(()=>monster&&(monster.v=p.show+gap),16);await walk(p,S.start,false);clearInterval(timer);}
+  else if(p.pos<S.start){p.pos=p.show=S.start;race();}
+  await sleep(500);monster=null;red.style.opacity=0;
+  return endTurn('caught');
+}
+async function stop(){
+  if(S.busy||S.phase!=='running')return;
+  const p=S.players[S.cur];S.busy=true;controls();
+  shout('SAFE!','#5fe0a0');SFX.safe();burst(p.pos,40,['#5fe0a0','#fff']);S.start=p.pos;await sleep(900);
+  return endTurn('safe');
+}
+function newGame(){
+  S.game++;
+  S.players=S.names.map((n,i)=>({name:n.trim()||'Player '+(i+1),h:i,pos:0,show:0,coins:0,shield:false}));
+  Object.assign(S,{cur:0,start:0,busy:false,phase:'ready',bets:{}});monster=null;
+  $('screen').style.display='none';refresh();
+}
+function setup(){
+  S.phase='setup';const s=$('screen');s.style.display='flex';
+  s.innerHTML=`<div class="card"><h1>🐉 Gauntlet Run</h1>
+    <p><b>Roll and run to the castle 🏰.</b><br>Stop safe to keep your steps, or run on.<br>Roll a <b>1</b> and the dragon drags you back to your tent.</p>
+    ${S.names.map((n,i)=>`<div class="seat"><i style="border-color:${HEROES[i][1]}">${HEROES[i][0]}</i><input data-name="${i}" maxlength="10" value="${esc(n)}" aria-label="Name of player ${i+1}"></div>`).join('')}
+    <div class="row"><button class="sub" data-a="less" ${S.names.length<=2?'disabled':''}>− Player</button><button class="sub" data-a="more" ${S.names.length>=6?'disabled':''}>+ Player</button></div>
+    <div class="row"><button class="big go" data-a="start">Start the run</button></div>
+    <p style="font-size:15px">Watching? Bet ⛺ or 🐉 before each run. Three right bets win a shield. Prototype: one shared iPad.</p></div>`;
+}
+document.addEventListener('input',e=>{const i=e.target.dataset.name;if(i!=null)S.names[i]=e.target.value;});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='mute'){S.snd=!S.snd;b.textContent=S.snd?'🔊':'🔇';return;}
+  if(b.dataset.bet!=null){if(S.phase!=='ready'||S.busy)return;const i=b.dataset.bet;S.bets[i]=S.bets[i]===b.dataset.v?undefined:b.dataset.v;SFX.tick();controls();return;}
+  const a=b.dataset.a;
+  if(a==='roll')roll();else if(a==='stop')stop();else if(a==='start'||a==='again')newGame();else if(a==='setup')setup();
+  else if(a==='more'&&S.names.length<6){S.names.push('Player '+(S.names.length+1));setup();}
+  else if(a==='less'&&S.names.length>2){S.names.pop();setup();}
+});
+setup();
+</script>
+</body>
+</html>
