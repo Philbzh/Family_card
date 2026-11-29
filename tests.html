@@ -11651,6 +11651,13 @@ async function runPresentation(A,W,frame){
       frame.contentDocument.querySelector('[data-a="rn-roll"]').click();
       seen.rollClick=G.rn.moves===1;
       F('clearBotTurn')();
+      // a bot keeps playing while its moves are really animated (it used to stop after its first roll)
+      G.gtInstant=false;W.eval('rnReset()');
+      G.lp=['Phil','Robo'].map((n,i)=>({id:i+1,name:n,avatar:A.AVATARS[i],hand:[],totalScore:0,...(i?{bot:'sharp'}:{})}));G.lstart=1;lStartMatch();
+      G.rn.cur=2;G.lcur=1;W.render();
+      for(let i=0;i<60&&G.rn.moves<2;i++)await new Promise(r=>setTimeout(r,250));
+      seen.botGoesOn=G.rn.moves>=2;seen.botMoves=G.rn.moves;
+      F('clearBotTurn')();W.eval('rnReset()');G.gtInstant=true;
       // online: two seats write at the same moment
       W.eval('_sb=window.__fakeSbRn');
       const players=[{id:'a',name:'Anna',avatar:A.AVATARS[0]},{id:'b',name:'Ben',avatar:A.AVATARS[1]},{id:'c',name:'Cleo',avatar:A.AVATARS[2]}];
@@ -11677,11 +11684,21 @@ async function runPresentation(A,W,frame){
       check('...and a bet row for the player waiting',seen.localBet);
       check('tapping a bet places it',seen.betClick);
       check('tapping roll makes one move',seen.rollClick);
+      check('a bot makes its next move after the first one has played out',seen.botGoesOn,'moves '+seen.botMoves);
       check('two bets written at the same moment both reach the room',seen.bets);
       check('a waiting seat cannot roll',seen.wrongSeat);
       check('...and its screen offers bets but no roll button',seen.guest);
       check('a double tap rolls once',seen.once);
       check('the winning roll closes the room with a winner',seen.win);
+    });
+  }
+
+  /* —— the app and its offline cache must carry the same build number —————— */
+  {
+    const sw=await (await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text();
+    const cacheVer=+((sw.match(/our-table-v(\d+)/)||[])[1]||0),appVer=W.eval('APP_BUILD');
+    suite('The update message only appears when there really is a newer version',()=>{
+      check('APP_BUILD in the app equals the cache version in sw.js',appVer===cacheVer,'app '+appVer+', sw.js '+cacheVer);
     });
   }
 

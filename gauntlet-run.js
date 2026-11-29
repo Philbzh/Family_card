@@ -273,6 +273,9 @@ async function rnPlay(token){
   else if(fx.won&&fx.won.length){say('Good bet: '+fx.won.map(s=>((players[s-1]||{}).name||'someone')+(fx.shields.includes(s)?' (new shield)':'')).join(', '),'applause','');await wait(1500);}
   if(!live())return;
   rnSeq=null;
+  // A bot's next move may have been timed while this one was still playing; that timer found nothing to do and is
+  // spent, so it is forgotten here and the render below times the move afresh.
+  clearBotTurn();
   if(G.selGame==='gauntlet')render();
   rnFlush();
 }
@@ -431,6 +434,10 @@ function rnCatalogue(){
   const s=document.createElement('style');
   s.textContent=`
 .game-run{display:flex;flex-direction:column;height:100%;}
+/* the whole width on a wide screen: the table screens' usual 900px column left the road stuck to one side */
+#app>#s-table.scr.game-run{width:100%;max-width:none;}
+.rn-strip{width:calc(100% - 60px);max-width:1420px;align-self:center;}
+.rn-stage{align-self:center;}
 .rn-strip{position:relative;height:44px;margin:6px 30px 0;flex-shrink:0;}
 .rn-strip::before{content:"";position:absolute;left:0;right:0;top:18px;height:8px;border-radius:8px;background:linear-gradient(90deg,#4a3818,#c9a45c);opacity:.55;}
 .rn-strip em{position:absolute;top:10px;width:24px;height:24px;margin-left:-12px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 14px var(--sans);border:1.5px solid #ead08a;background:#1a1208;color:#ead08a;}
