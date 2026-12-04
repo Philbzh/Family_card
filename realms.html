@@ -12,7 +12,7 @@ html,body{height:100%;overflow:hidden;background:#06101a;color:#f6ecd2;font-fami
 #bg i{position:absolute;inset:0;opacity:0;transition:opacity 1.6s}#bg i:nth-child(1){background:radial-gradient(ellipse at 22% 30%,rgba(60,150,80,.34),transparent 62%),linear-gradient(#0a1410,#05090a)}#bg i:nth-child(2){background:radial-gradient(ellipse at 78% 30%,rgba(230,180,60,.3),transparent 62%),linear-gradient(#0d0f1c,#06070d)}#bg i:nth-child(3){background:radial-gradient(ellipse at 78% 70%,rgba(70,130,230,.32),transparent 62%),linear-gradient(#08101c,#04070d)}#bg i:nth-child(4){background:radial-gradient(ellipse at 22% 70%,rgba(230,80,60,.3),transparent 62%),linear-gradient(#140a09,#080405)}
 #bg i.on{opacity:1}
 #bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,transparent 20%,rgba(3,8,14,.72) 100%)}
-#stage{position:fixed;inset:0;perspective:1500px;perspective-origin:50% 28%;overflow:hidden}
+#stage{position:fixed;inset:0;perspective:2600px;perspective-origin:50% 50%;overflow:hidden}
 #cam{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;will-change:transform}
 #board{position:absolute;left:-900px;top:-900px;width:1800px;height:1800px;transform-style:preserve-3d}
 #floor{position:absolute;left:0;top:0;width:1800px;height:1800px}
@@ -31,7 +31,7 @@ html,body{height:100%;overflow:hidden;background:#06101a;color:#f6ecd2;font-fami
 #top{position:fixed;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 16px 26px;text-align:center;background:linear-gradient(rgba(3,8,14,.8),transparent);pointer-events:none;z-index:3}
 #top h1{font-size:clamp(24px,5vw,40px);letter-spacing:.14em;color:#e9c77b;font-weight:600}
 #turn{display:inline-block;margin-top:6px;padding:5px 22px;border-radius:99px;border:2px solid #b8924a;background:rgba(6,14,20,.8);font-size:clamp(18px,3vw,24px);font-weight:700}
-#hint{position:fixed;left:12px;right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 88px);text-align:center;font-size:20px;text-shadow:0 2px 8px #000,0 0 14px #000;pointer-events:none;z-index:3}
+#hint{position:fixed;left:12px;right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 100px);text-align:center;font-size:20px;text-shadow:0 2px 8px #000,0 0 14px #000;pointer-events:none;z-index:3}
 #bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:12px;justify-content:center;padding:26px 14px max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(3,8,14,.85));z-index:3}
 button{flex:1;max-width:420px;min-height:70px;border-radius:18px;border:2px solid #b8924a;background:rgba(12,26,30,.9);color:#f1d99a;font:700 clamp(19px,3.2vw,26px) Cormorant,Georgia,serif;cursor:pointer}
 button.gold{background:linear-gradient(160deg,#f3d886,#b98a35);color:#1c1204;border-color:#f6e2a6}
@@ -39,7 +39,13 @@ button:disabled{opacity:.7}
 button.small{flex:.6;max-width:170px;font-size:18px}
 #roll:not(:disabled){color:#111;border-color:#fff}
 #die{position:fixed;left:50%;top:40%;width:120px;height:120px;margin:-60px;z-index:4;display:none}
-#die canvas{width:100%;height:100%}
+#die{perspective:700px}
+#dsh{position:absolute;left:8%;right:8%;bottom:-18px;height:26px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.6),transparent 70%)}
+#cube{position:absolute;inset:0;transform-style:preserve-3d;transition:transform 1.15s cubic-bezier(.12,.75,.22,1)}
+#cube .f{position:absolute;inset:0;border-radius:20px;background:linear-gradient(155deg,#fdfbf3 0%,#e8dec4 100%);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:22px;box-shadow:inset 0 0 0 2px #d9cda8,inset 0 -8px 14px rgba(130,104,44,.28);backface-visibility:hidden}
+#cube .f1{transform:translateZ(60px)}#cube .f6{transform:rotateY(180deg) translateZ(60px)}#cube .f3{transform:rotateY(90deg) translateZ(60px)}#cube .f4{transform:rotateY(-90deg) translateZ(60px)}#cube .f2{transform:rotateX(90deg) translateZ(60px)}#cube .f5{transform:rotateX(-90deg) translateZ(60px)}
+#cube .pip{width:20px;height:20px;border-radius:50%;justify-self:center;align-self:center;background:radial-gradient(circle at 35% 30%,#4a3a1e,#1a1206 75%)}
+#cube .f1 .pip{width:26px;height:26px;background:radial-gradient(circle at 35% 30%,#d8443a,#7d140f 75%)}
 #shout{position:fixed;left:0;right:0;top:25%;text-align:center;font-size:clamp(46px,11vw,110px);font-weight:700;opacity:0;pointer-events:none;z-index:5;text-shadow:0 4px 0 #2a1500,0 0 40px #000}
 #shout.show{animation:sh 1.4s ease-out forwards}
 @keyframes sh{0%{transform:scale(.3);opacity:0}15%{transform:scale(1.1);opacity:1}75%{opacity:1}100%{transform:scale(1);opacity:0}}
@@ -52,16 +58,17 @@ button.small{flex:.6;max-width:170px;font-size:18px}
 .card .seat{display:flex;justify-content:space-between;align-items:center;min-height:64px;padding:8px 18px;text-align:left;border-width:3px;font-size:24px}
 .seat small{display:block;font-size:15px;color:#d8cdb0;font-weight:500}
 #back{position:fixed;left:12px;top:max(12px,env(safe-area-inset-top));z-index:7;display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:14px;border:2px solid #b8924a;background:rgba(8,20,28,.9);color:#f1d99a;font:700 17px Cormorant,Georgia,serif;text-decoration:none}
+@media(max-width:700px){#top{padding-top:calc(max(12px,env(safe-area-inset-top)) + 46px)}#back{min-height:38px;padding:0 12px;font-size:15px}}
 </style>
 </head>
 <body>
 <div id="bg"><i></i><i></i><i></i><i></i></div>
-<div id="stage"><div id="cam"><div id="board" style="--t:52"><div id="under"></div><canvas id="floor" width="1800" height="1800"></canvas></div></div></div>
+<div id="stage"><div id="cam"><div id="board" style="--t:14"><div id="under"></div><canvas id="floor" width="1800" height="1800"></canvas></div></div></div>
 <canvas id="fx"></canvas>
 <div id="top"><h1>THE HIDDEN REALMS</h1><div id="turn">Choose your players</div></div>
 <a id="back" href="CardTableV17_2fixed.html">← Our Table</a>
 <div id="hint"></div>
-<div id="die"><canvas width="240" height="240"></canvas></div>
+<div id="die"><i id="dsh"></i><div id="cube"></div></div>
 <div id="shout"></div>
 <div id="bar"><button id="roll" disabled>Roll the die</button><button id="view" class="small">Board</button><button id="menu" class="small">Players</button></div>
 <div id="setup"></div>
@@ -327,16 +334,16 @@ function posOf(h,rel){
 }
 function setRel(h,rel){h.rel=rel;const p=posOf(h,rel);h.x=p[0];h.y=p[1];h.lift=0;place(h);}
 /* ═══ camera ═══ */
-const camT={fx:900,fy:900,f:.5,tilt:50},camC={...camT};
-let overview=false;
-function fit(){return Math.min(innerWidth/1950,innerHeight/1500);}
+const camT={fx:900,fy:900,f:.5,tilt:14},camC={...camT};
+let overview=true; // the whole board, seen from above, is the normal view; Follow zooms in on the moving figure
+function fit(){const top=innerWidth<700?150:innerWidth>innerHeight?90:108,bot=innerWidth>innerHeight?170:162;return Math.min((innerWidth-16)/1880,(innerHeight-top-bot)/1880);}
 function bgWorld(i){[...$('bg').children].forEach((e,k)=>{e.classList.toggle('on',k===i);});}
 function worldAt(x,y){return x<900?(y<900?0:3):(y<900?1:2);}
 function setCam(mode,h){
   const f0=fit();
-  if(mode==='island'||overview){camT.fx=900;camT.fy=860;camT.f=f0*1.02;camT.tilt=46;bgWorld(S2.g?worldAt(...(S2.focus?[S2.focus.x,S2.focus.y]:[0,0])):0);}
-  else if(mode==='follow'&&h){camT.fx=h.x;camT.fy=h.y;camT.f=f0*(innerWidth<innerHeight?2.1:2.5);camT.tilt=54;bgWorld(worldAt(h.x,h.y));}
-  else if(mode==='seat'&&S2.g){const y=YC[ldColor(S2.g)];camT.fx=900+(y[0]-900)*.38;camT.fy=900+(y[1]-900)*.38;camT.f=f0*1.1;camT.tilt=48;bgWorld(ldColor(S2.g));}
+  if(mode==='island'||overview){camT.fx=900;camT.fy=900;camT.f=f0;camT.tilt=14;bgWorld(S2.g?worldAt(...(S2.focus?[S2.focus.x,S2.focus.y]:[0,0])):0);}
+  else if(mode==='follow'&&h){camT.fx=h.x;camT.fy=h.y;camT.f=f0*(innerWidth<innerHeight?2.3:2.6);camT.tilt=34;bgWorld(worldAt(h.x,h.y));}
+  else if(mode==='seat'&&S2.g){const y=YC[ldColor(S2.g)];camT.fx=900+(y[0]-900)*.38;camT.fy=900+(y[1]-900)*.38;camT.f=f0*1.9;camT.tilt=30;bgWorld(ldColor(S2.g));}
 }
 function camFrame(){
   const k=.075;for(const a of['fx','fy','f','tilt'])camC[a]+=(camT[a]-camC[a])*k;
@@ -383,11 +390,18 @@ function clearChoices(){S2.choices=[];all.forEach(h=>{h.arrow.style.display='non
 function leader(c){const a=pieces[c].filter(h=>h.rel>=0&&h.rel<=LAST_TRACK).sort((x,y)=>y.rel-x.rel);return a[0]||pieces[c][0];}
 async function turnStart(){const g=S2.g,game=S2.game;if(!g||g.winner!=null)return;S2.focus=leader(ldColor(g));S2.mode='seat';setCam('seat');hud();
   if(isBot(ldColor(g))&&(!ON||ON.host)){await wait(.8);if(game===S2.game)rollNow();}}
+const DIE_POS={1:[[2,2]],2:[[1,1],[3,3]],3:[[1,1],[2,2],[3,3]],4:[[1,1],[1,3],[3,1],[3,3]],5:[[1,1],[1,3],[2,2],[3,1],[3,3]],6:[[1,1],[2,1],[3,1],[1,3],[2,3],[3,3]]};
+(()=>{const c=$('cube');for(let v=1;v<=6;v++){const f=document.createElement('div');f.className='f f'+v;f.innerHTML=DIE_POS[v].map(([r,k])=>`<span class="pip" style="grid-row:${r};grid-column:${k}"></span>`).join('');c.appendChild(f);}})();
+const DIE_TO={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
 async function showDie(n){
-  const d=$('die'),cv=d.firstElementChild,g=cv.getContext('2d');d.style.display='block';
-  for(let i=0;i<12;i++){g.clearRect(0,0,240,240);g.drawImage(dieArt(1+Math.floor(rand(0,6)),rand(-.5,.5)),0,0);d.style.transform=`translateY(${Math.sin(i*.9)*-18}px) scale(${1+Math.sin(i*.8)*.1})`;tone(300+rand(0,300),.05,'square',.06);await wait(.07);}
-  g.clearRect(0,0,240,240);g.drawImage(dieArt(n,0),0,0);
-  await tween(.35,k=>{d.style.transform=`translateY(${-Math.sin(k*Math.PI)*34}px) scale(${1+Math.sin(k*Math.PI)*.18})`;});tone(190,.14,'square',.12);
+  const d=$('die'),c=$('cube');d.style.display='block';
+  const r=k=>360*Math.floor(rand(1,3.99)*k);
+  c.style.transition='none';c.style.transform=`rotateX(${Math.floor(rand(0,4))*90+25}deg) rotateY(${Math.floor(rand(0,4))*90-35}deg) rotateZ(${rand(-30,30)}deg)`;void c.offsetWidth;
+  c.style.transition='transform 1.15s cubic-bezier(.12,.75,.22,1)';
+  const t=DIE_TO[n];c.style.transform=`rotateX(${t[0]+r(1)+360}deg) rotateY(${t[1]+r(1)+360}deg) rotateZ(0deg)`;
+  if(d.animate)d.animate([{transform:'translateY(-340px) scale(.45)',opacity:0},{transform:'translateY(0) scale(1.18)',opacity:1,offset:.32},{transform:'translateY(-64px) scale(1.04)',offset:.5},{transform:'translateY(0) scale(1)',offset:.66},{transform:'translateY(-18px) scale(1)',offset:.8},{transform:'translateY(0) scale(1)'}],{duration:1150,easing:'ease-in-out'});
+  [.28,.48,.64,.8].forEach((t0,i)=>setTimeout(()=>tone(260+i*40,.07,'square',.1),t0*1000));
+  await wait(1.2);tone(190,.14,'square',.12);
 }
 async function doRoll(forced){
   const g=S2.g,game=S2.game;if(!g||S2.busy||g.phase!=='roll'||g.winner!=null)return;
@@ -466,13 +480,13 @@ async function win(c){
 }
 function newGame(){
   const colors=[0,1,2,3].filter(c=>S2.seats[c]!=='off');if(colors.length<2)return;
-  S2.game++;S2.busy=false;tweens.length=0;timeScale=1;clearChoices();overview=false;$('die').style.display='none';S2.act=0;if(typeof queue!=='undefined')queue.length=0;
+  S2.game++;S2.busy=false;tweens.length=0;timeScale=1;clearChoices();$('die').style.display='none';S2.act=0;if(typeof queue!=='undefined')queue.length=0;
   S2.g=ldNew(colors);
   all.forEach(h=>{const on=S2.seats[h.color]!=='off';h.el.style.display=on?'':'none';h.sh.style.display=on?'':'none';h.moving=false;setRel(h,-1);});
   $('setup').style.display='none';say('Roll a six to leave home.');turnStart();
 }
 function setup(label){
-  const el=$('setup');el.style.display='block';S2.mode='island';overview=false;setCam('island');
+  const el=$('setup');el.style.display='block';S2.mode='island';setCam('island');
   const KIND={human:'Player',bot:'Computer',off:'Not playing'};
   el.innerHTML=`<div class="card"><h2>Who plays?</h2>${[0,1,2,3].map(c=>`<button class="seat" data-seat="${c}" style="border-color:${WORLD[c].css}"><span style="color:${WORLD[c].css}">${NAMES[c]}<small>${WORLD[c].sub}</small></span><b>${KIND[S2.seats[c]]}</b></button>`).join('')}
     <p>Roll a six to come out. Land on a rival to send them home. Bring all four into your home lane. A six rolls again.</p>
@@ -481,7 +495,7 @@ function setup(label){
 }
 $('setup').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.on)return onClick(b);if(b.id==='ostart')return onStart();if(b.id==='start')return newGame();const c=+b.dataset.seat,order=['human','bot','off'];S2.seats[c]=order[(order.indexOf(S2.seats[c])+1)%3];setup();});
 $('roll').onclick=()=>{if(S2.g&&!isBot(ldColor(S2.g)))rollNow();};
-$('view').onclick=()=>{overview=!overview;$('view').textContent=overview?'Follow':'Board';if(overview)setCam('island');else setCam(S2.mode,S2.focus);};
+$('view').textContent='Follow';$('view').onclick=()=>{overview=!overview;$('view').textContent=overview?'Follow':'Board';if(overview)setCam('island');else setCam(S2.mode,S2.focus);};
 let quitAt=0;$('menu').onclick=()=>{if(ON){if(!ON.host){say('Only the host can end the game.');return;}if(S2.g&&S2.g.winner==null&&Date.now()-quitAt>2500){quitAt=Date.now();say('Tap Players again to end this game for everyone.');return;}send({t:'end'});endLocal();return onCard();}
   if(S2.g&&S2.g.winner==null&&Date.now()-quitAt>2500){quitAt=Date.now();say('Tap Players again to end this game.');return;}S2.game++;S2.busy=false;S2.g=null;tweens.length=0;clearChoices();setup();};
 addEventListener('resize',()=>setCam(overview?'island':S2.mode,S2.focus));
@@ -542,7 +556,7 @@ function onMsg(m){
 function applySnap(m){
   S2.seats=m.seats;S2.who=m.who;ON.people=m.people;S2.act=m.act;S2.game++;S2.busy=false;tweens.length=0;timeScale=1;clearChoices();queue.length=0;S2.g=m.g;
   all.forEach(h=>{const on=S2.seats[h.color]!=='off';h.el.style.display=on?'':'none';h.sh.style.display=on?'':'none';h.moving=false;setRel(h,S2.g.p[h.color][h.k]);});
-  $('setup').style.display='none';overview=false;
+  $('setup').style.display='none';
   if(S2.g.winner!=null){hud();return;}
   turnStart();if(S2.g.phase==='move')showChoices(ldColor(S2.g),S2.g.die);
 }
@@ -572,7 +586,7 @@ function onClick(b){
   }
 }
 function onCard(page){
-  const el=$('setup');el.style.display='block';S2.mode='island';overview=false;setCam('island');
+  const el=$('setup');el.style.display='block';S2.mode='island';setCam('island');
   if(!ON||page==='menu'){
     el.innerHTML=`<div class="card"><h2>Play online</h2><p>Everyone opens Hidden Realms on their own device. One of you creates a table and tells the others the four letters.</p>
       <button class="gold" data-on="create">Create a table</button>
