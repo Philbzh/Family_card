@@ -10226,6 +10226,65 @@ async function runPresentation(A,W,frame){
     });
   }
 
+  /* —— Hidden Realms online: the room, the turn, the choice, the end (awaits live at the top level) —————— */
+  {
+    const G=W.eval('G'),F=n=>W.eval(n);
+    const oRlRoll=F('oRlRoll'),oRlMove=F('oRlMove'),oRlAuto=F('oRlAuto'),oStartGame=F('oStartGame');
+    W.__keepSbRl=W.eval('_sb');
+    W.eval('window.__origSetTimeoutRl=setTimeout; setTimeout=(fn)=>0;');
+    W.__keepRenderRlFn=W.eval('render'); W.eval('window.__keepRenderRlFn=render; render=()=>{}'); // a redraw while the die is forced would loop in code that wants different random numbers
+    let DB=null;const clone=o=>JSON.parse(JSON.stringify(o));
+    W.__fakeSb={from:()=>({
+      select:()=>({eq:()=>({single:()=>Promise.resolve({data:DB?{state:clone(DB)}:null,error:DB?null:{message:'none'}})})}),
+      upsert:row=>{DB=clone(row.state);return Promise.resolve({error:null});},
+      update:row=>({eq:()=>({eq:()=>({select:()=>{DB=clone(row.state);return Promise.resolve({data:[{id:'T'}],error:null});}})})})})};
+    const R=W.RLS.rules;
+    const P=(id,n,i,c)=>({id,name:n,avatar:A.AVATARS[i],hand:[],totalScore:0,roundsWon:0,chips:900,c4Result:null,rlColor:c});
+    const room=(first,n)=>{const ps=[P('a','Anna',0,0),P('b','Ben',1,1),P('c','Cleo',2,2)].slice(0,n||3);const g=R.new(R.colors(ps.length));g.turn=first;g.moves=0;g.fx=null;return{phase:'game',gameId:'realms',host:'a',players:ps,curIdx:first,rl:g,winner:null,winnerName:null,winnerAv:null,round:1,_ts:Date.now()-5000};};
+    const die=n=>W.eval('rnd=(a,b)=>'+n);
+    const seen={};
+    try{
+      G.isOnline=true;G.roomId='T';G.myPid='a';G.isHost=true;G.scr='table';G.selGame='realms';
+      W.eval('_sb=window.__fakeSb');
+      die(6);DB=room(0);G.srv=clone(DB);await oRlRoll();seen.six=clone(DB);
+      die(3);DB=room(0);G.srv=clone(DB);await oRlRoll();seen.three=clone(DB);
+      die(6);DB=room(0);G.myPid='b';G.srv=clone(DB);G.srv.curIdx=1;const before=JSON.stringify(DB);await oRlRoll();seen.notMine=JSON.stringify(DB)===before;
+      // a choice: two figures out, a 4 is rolled, the player picks one
+      die(4);G.myPid='a';DB=room(0);DB.rl.p[0]=[5,10,-1,-1];G.srv=clone(DB);await oRlRoll();seen.choose=clone(DB);
+      G.srv=clone(DB);await oRlMove(1);seen.picked=clone(DB);
+      // a win: the last figure steps into the home lane
+      die(2);DB=room(0);DB.rl.p[0]=[55,54,53,49];G.srv=clone(DB);await oRlRoll();seen.win=clone(DB);
+      // an away player: the die is thrown and the figure chosen
+      die(6);DB=room(2);G.myPid='a';G.srv=clone(DB);await oRlAuto();seen.auto=clone(DB);
+      // the table, seen from the device that is not on turn and from the one that is
+      die(1);DB=room(1);G.myPid='a';G.srv=clone(DB);seen.waitHtml=F('rRealmsTable')();
+      G.myPid='b';G.srv=clone(DB);seen.myHtml=F('rRealmsTable')();
+      // the host starts it from the lobby
+      const lobby={phase:'lobby',gameId:'realms',host:'a',players:[P('a','Anna',0),P('b','Ben',1),P('c','Cleo',2)].map(x=>({id:x.id,name:x.name,avatar:x.avatar})),_ts:Date.now()-5000};
+      G.myPid='a';G.srv=clone(lobby);oStartGame(clone(lobby));seen.started=clone(G.srv);
+    } finally {
+      W.eval('rnd=function(a,b){return Math.floor(Math.random()*(b-a+1))+a;}');
+      W.eval('setTimeout=window.__origSetTimeoutRl');
+      W.eval('render=window.__keepRenderRlFn');
+      W.eval('_sb=window.__keepSbRl');
+      G.isOnline=false;G.srv=null;G.scr='home';G.isHost=false;G.rl=null;G.rlPending=0;G.rlSig=null;
+      try{W.localStorage.removeItem('ct_online_session');W.localStorage.removeItem('ct_resume');}catch(e){}
+    }
+    suite('Hidden Realms online — the room, the turn, the choice and the end',()=>{
+      check('a six brings the first figure out on its own, the room records the roll and the move, and the same player rolls again',seen.six.rl.moves===1&&seen.six.rl.fx.roll.n===6&&seen.six.rl.fx.move&&seen.six.rl.p[0][0]===0&&seen.six.curIdx===0&&seen.six.rl.phase==='roll');
+      check('no six and nobody out: another try, still the same player',seen.three.rl.fx.roll.what==='again'&&seen.three.rl.tries===1&&seen.three.curIdx===0);
+      check('a device that is not on turn changes nothing',seen.notMine);
+      check('two figures that can move: the roll waits for a choice and the room says so',seen.choose.rl.phase==='move'&&seen.choose.rl.fx.move===null&&seen.choose.rl.fx.roll.what==='choose'&&seen.choose.curIdx===0);
+      check('the chosen figure moves, the turn passes on and the room records the move',seen.picked.rl.p[0][1]===14&&seen.picked.rl.fx.move.i===1&&seen.picked.curIdx===1&&seen.picked.rl.moves===seen.choose.rl.moves+1);
+      check('the last figure into the home lane wins: winner, results and a Table Moment are in the room',seen.win.winner==='a'&&seen.win.players[0].c4Result==='win'&&seen.win.players[0].totalScore===4&&seen.win.players[1].c4Result==='loss'&&!!seen.win.moment);
+      check('an away player has the die thrown and the figure chosen for them, and the room says so',seen.auto.rl.moves>=1&&/skipped/.test(seen.auto.lastAct)&&seen.auto.rl.p[2][0]===0);
+      check('starting from the lobby makes a three-colour game with everyone on their own colour',seen.started.gameId==='realms'&&seen.started.rl.colors.join()==='0,1,2'&&seen.started.players.map(p=>p.rlColor).join()==='0,1,2'&&seen.started.curIdx===seen.started.rl.turn&&seen.started.rl.moves===0);
+      const wait=new DOMParser().parseFromString(seen.waitHtml,'text/html'),mine=new DOMParser().parseFromString(seen.myHtml,'text/html');
+      check('a player who is not on turn gets no Roll button, just who they are waiting for',wait.querySelectorAll('[data-a="rlroll"]').length===0&&/Watching/.test(wait.querySelector('.poker-actions').textContent));
+      check('the player on turn gets the Roll button and the painted board',mine.querySelectorAll('[data-a="rlroll"]').length===1&&mine.querySelectorAll('#rl-stage').length===1);
+    });
+  }
+
   /* —— the app and its offline cache must carry the same build number —————— */
   {
     const sw=await (await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text();

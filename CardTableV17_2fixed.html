@@ -5362,6 +5362,7 @@ async function oForceSkipCurrentPlayer(){
     if(state.gameId==='mayhem'){await oMhAuto();return;}
     if(state.gameId==='chainreaction'){await oCrAuto();return;}
     if(state.gameId==='abyss'){await oAbAuto();return;}
+    if(state.gameId==='realms'){await oRlAuto();return;}
     if(state.gameId==='wordspin'){await oWsAuto();return;}
     if(state.gameId==='tablemind'){await oTmTick();return;}
     if(state.gameId==='blackwater'){await oBwAuto();return;}
@@ -5792,7 +5793,7 @@ const GAMES=[
 ];
 // Single source of truth for which unlocked games have online-multiplayer support, so the "online"
 // gate and the local-only badge on a game's card can never drift out of sync with each other.
-const ONLINE_GAMES=['tablemind','bowling','archery','clay','precision','balloonblast','marksman','hoopfever','pool','invaders','pong','airhockey','maumau','blackjack','battle','yahtzee','texas','fivecard','roulette','uno','dicedual','farkle','bingo','lepouilleux','slots','pig','drawit','liarsdice','summit','hotbomb','vault','bust','escape','shutbox','fourrow','skull','tension','mayhem','chainreaction','abyss','wordspin','blackwater','pinball'];
+const ONLINE_GAMES=['realms','tablemind','bowling','archery','clay','precision','balloonblast','marksman','hoopfever','pool','invaders','pong','airhockey','maumau','blackjack','battle','yahtzee','texas','fivecard','roulette','uno','dicedual','farkle','bingo','lepouilleux','slots','pig','drawit','liarsdice','summit','hotbomb','vault','bust','escape','shutbox','fourrow','skull','tension','mayhem','chainreaction','abyss','wordspin','blackwater','pinball'];
 // The Games tab groups its (growing) roster into these, rather than one long scroll -- every GAMES
 // entry's `cat` must be one of these ids. Order here is the order the category tiles are shown in.
 const GAME_CATEGORIES=[
@@ -6213,6 +6214,11 @@ const ACHIEVEMENTS=[
   {id:'photo-finish',icon:'📷',secret:true,name:'Photo Finish',desc:'Won a game by the narrowest of margins',check:()=>getHistory().some(h=>momentIs(h,'nailbiter'))},
   {id:'yahtzee-first-try',icon:'🎯',secret:true,name:'First Try',desc:'Rolled a Yahtzee on the very first roll of a turn',check:()=>getHistory().some(h=>h.stats?.firstTryYahtzee)},
   // — Escape rooms —
+  // — Hidden Realms —
+  {id:'rl-first',icon:'🗡️',name:'Into the Realms',desc:'Played a game of Hidden Realms',check:()=>getHistory().some(h=>h.game==='realms')},
+  {id:'rl-win',icon:'🏰',name:'Lord of the Realms',desc:'Won a game of Hidden Realms',check:()=>getHistory().some(h=>h.game==='realms'&&h.winner===G.myName)},
+  {id:'rl-three',icon:'👑',name:'Ruler of Four Worlds',desc:'Won three games of Hidden Realms',check:()=>getHistory().filter(h=>h.game==='realms'&&h.winner===G.myName).length>=3},
+  {id:'rl-online',icon:'🌐',name:'Across the Realms',desc:'Played Hidden Realms with family on their own devices',check:()=>getHistory().some(h=>h.game==='realms'&&h.mode==='online')},
   // — The Gauntlet (retired: a trophy stays for whoever earned it, and is hidden from everybody else) —
   {id:'gt-first',retired:true,icon:'🏁',name:'Off the Starting Pad',desc:'Played a game of The Gauntlet',check:()=>getHistory().some(h=>h.game==='gauntlet')},
   {id:'gt-trap-master',retired:true,icon:'🪤',name:'Trap Master',desc:'Your traps caught 3 runners in one Gauntlet',check:()=>getHistory().some(h=>{const s=gtMine(h);return s&&s.tby>=3;})},
@@ -6547,7 +6553,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=489;
+const APP_BUILD=490;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -15721,6 +15727,9 @@ function stageOnSrv(prev,state){
       stageEmit('FARKLE',{who:cur,points:state.fk.turnTotal});
     else if(g==='pig'&&prev.pig&&state.pig&&state.pig.busted&&!prev.pig.busted)
       stageEmit('PIG_OUT',{who:cur,points:state.pig.turnTotal});
+    else if(g==='realms'&&prev.rl&&state.rl&&state.rl.moves>prev.rl.moves&&state.rl.fx){
+      rlPlayFx(state.rl);
+    }
     else if(g==='mayhem'&&prev.mh&&state.mh&&state.mh.moves>prev.mh.moves&&state.mh.fx){
       mhFeel(state.mh.fx,(state.players||[])[state.mh.fx.who-1]);showAfter(()=>G.mhSeq,x=>mhRunSeq(x,false,null),state.mh,'mh');
     }
@@ -17855,7 +17864,7 @@ async function oMhAuto(){
 }
 
 /* ── Mayhem: the table ── */
-let _abEndAt=0,_bwEndAt=0,_bwAutoRender=false;
+let _rlEndAt=0,_abEndAt=0,_bwEndAt=0,_bwAutoRender=false;
 let _crEndAt=0;
 let _mhEndAt=0;
 function mhMyHand(mh){
@@ -30854,6 +30863,20 @@ function onSrvCore(state){
         if(Date.now()<_wsEndAt){G.scr='table';render();return;}
         G.scr='matchend';render();return;
       }
+      if(state.gameId==='realms'){
+        if(state.winner!==prevWinner){
+          SFX.win();v14WinnerBurst();celebrateWin(state.winnerName,state.winnerAv);fxPulse('gold');
+          const wIdx=(state.players||[]).findIndex(p=>p.id===state.winner);if(wIdx>=0)fxSeatGlow(wIdx,'gold');
+          if(state.winner===G.myPid){G.tw++;localStorage.setItem('ct_tw',G.tw);}
+          addHistory({game:'realms',winner:state.winnerName,winnerAvatar:state.winnerAv,date:new Date().toISOString(),players:(state.players||[]).map(p=>p.name),mode:'online',
+            moment:state.moment||`${state.winnerName} brings all four figures home.`,
+            stats:{cardsPlayed:G.matchStats.cardsPlayed,comebacks:G.matchStats.comebacks,reactions:G.matchStats.reactions}});
+          _rlEndAt=Date.now()+5600;
+          setTimeout(()=>{if(G.isOnline&&G.srv&&G.srv.gameId==='realms'&&G.srv.winner){G.scr='matchend';render();}},5650);
+        }
+        if(Date.now()<_rlEndAt){G.scr='table';render();return;}
+        G.scr='matchend';render();return;
+      }
       if(state.gameId==='abyss'){
         if(state.winner!==prevWinner){
           SFX.win();v14WinnerBurst();celebrateWin(state.winnerName,state.winnerAv);fxPulse('gold');
@@ -35775,6 +35798,14 @@ function oStartGame(rs){
         G.srv=gs;dbWrite(G.roomId,gs).then(()=>{G.gp++;localStorage.setItem('ct_gp',G.gp);});
         return;
       }
+      if(rs.gameId==='realms'){
+        const players=rs.players.slice(0,4).map(p=>({...p,totalScore:0,c4Result:null}));
+        const cols=RLS.rules.colors(players.length);players.forEach((p,k)=>{p.rlColor=cols[k];});
+        const first=oFirst(players,'realms'),g=RLS.rules.new(cols);g.turn=first;g.moves=0;g.fx=null;
+        const gs={phase:'game',gameId:'realms',host:rs.host,hr:rs.hr||G.hr,players,curIdx:first,first:_oFirstLast,rl:g,winner:null,winnerName:null,winnerAv:null,lastAct:'',round:1,_ts:Date.now()};
+        G.srv=gs;dbWrite(G.roomId,gs).then(()=>{G.gp++;localStorage.setItem('ct_gp',G.gp);});
+        return;
+      }
       if(rs.gameId==='pig'){
         const players=rs.players.map(p=>({...p,totalScore:0}));
         const gs={phase:'game',gameId:'pig',host:rs.host,hr:rs.hr||G.hr,players,curIdx:oFirst(players,'pig'),first:_oFirstLast,
@@ -36745,6 +36776,7 @@ async function rlRollLocal(){
   render();
 }
 function rlPick(i){
+  if(G.isOnline){oRlMove(i);return;}
   const g=G.rl;if(!g||G.rlBusy||g.phase!=='move')return;
   if(isBotPlayer(G.lp[g.turn]))return;
   rlDoMove(i);
@@ -36783,10 +36815,88 @@ function rlAfterRender(){
   const g=G.isOnline?(G.srv&&G.srv.rl):G.rl;if(!g)return;
   RLS.snd=G.snd;
   RLS.mount(el);
+  if(G.isOnline){
+    // online the state object is new on every update: the stage is re-set only when it shows something else and no show is running
+    const sig=JSON.stringify(g.p);
+    if(!G.rlPending&&!RLS.busy&&G.rlSig!==sig){RLS.sync(g);G.rlSig=sig;}
+    if(!G.rlPending&&!RLS.busy&&g.phase==='move'&&g.winner==null&&isMyTurn())RLS.choose(rlRules().color(g),rlRules().moves(g,g.die),i=>rlPick(i));
+    return;
+  }
   if(RLS.shown!==g){
     RLS.sync(g);
-    if(!G.isOnline&&g.phase==='move'&&g.winner==null&&!isBotPlayer(G.lp[g.turn]))RLS.choose(rlRules().color(g),rlRules().moves(g,g.die),i=>rlPick(i));
+    if(g.phase==='move'&&g.winner==null&&!isBotPlayer(G.lp[g.turn]))RLS.choose(rlRules().color(g),rlRules().moves(g,g.die),i=>rlPick(i));
   }
+}
+/* ── Hidden Realms: online ──
+   The room holds the rules state (state.rl) plus what just happened (state.rl.fx: the roll and/or the move). Everybody replays it, one
+   show after the other, on the same painted board. Players sit in colour order: player k plays colour state.rl.colors[k]. */
+let _rlChain=Promise.resolve();
+function rlPlayFx(rl){
+  const fx=JSON.parse(JSON.stringify(rl.fx)),after=JSON.stringify(rl.p);
+  G.rlPending=(G.rlPending||0)+1;
+  _rlChain=_rlChain.then(async()=>{
+    try{
+      if(typeof RLS!=='undefined'&&RLS.mounted&&G.scr==='table'){
+        RLS.snd=G.snd;
+        if(fx.roll)await RLS.roll(fx.roll.n);
+        if(fx.move)await RLS.move(fx.move);
+      }
+    }catch(e){}
+    G.rlSig=after;G.rlPending=Math.max(0,(G.rlPending||1)-1);
+    if(!G.rlPending){try{render();}catch(e){}}
+  }).catch(()=>{});
+}
+function rlAfterAction(state,res){
+  const g=state.rl,pl=state.players[g.colors.indexOf(rlRules().color(g))]||state.players[0];
+  state.curIdx=g.turn;
+  const who=esc(state.players[res&&res.c!=null?g.colors.indexOf(res.c):g.turn]?.name||'');
+  if(res&&res.hit){const v=state.players[g.colors.indexOf(res.hit.c)];state.lastAct=who+' sends '+esc(v?v.name:'a rival')+' home!';}
+  else if(res&&res.to>rlRules().LAST_TRACK&&res.from<=rlRules().LAST_TRACK)state.lastAct=who+' brings a figure safely home.';
+  else if(g.fx&&g.fx.roll)state.lastAct=who+' rolled '+g.fx.roll.n+'.';
+  if(g.winner!=null){
+    const wp=state.players[g.colors.indexOf(g.winner)];
+    state.players.forEach(p=>{p.totalScore=rlHome(g,p.rlColor);p.c4Result=p===wp?'win':'loss';});
+    state.winner=wp.id;state.winnerName=wp.name;state.winnerAv=wp.avatar;
+    state.moment=`${wp.name} brings all four figures home to the ${RLS.worlds[g.winner].sub}.`;
+    state.lastAct=esc(wp.name)+' wins the Realms.';
+  }
+}
+function rlApplyRoll(state,n,keepOnly){
+  const g=state&&state.rl;if(!g||g.phase!=='roll'||g.winner!=null)return false;
+  const what=rlRules().roll(g,n);if(!what)return false;
+  const fx={roll:{n,what},move:null};let res=null;
+  if(what==='choose'){const m=rlRules().moves(g,n);if(m.length===1){res=rlRules().move(g,m[0].i);fx.move=res;}}
+  g.moves=(g.moves||0)+1;g.fx=fx;
+  rlAfterAction(state,res);return true;
+}
+function rlApplyMove(state,i,joinRoll){
+  const g=state&&state.rl;if(!g||g.phase!=='move'||g.winner!=null)return false;
+  const res=rlRules().move(g,i);if(!res)return false;
+  if(joinRoll&&g.fx&&g.fx.roll)g.fx.move=res;else{g.moves=(g.moves||0)+1;g.fx={roll:null,move:res};}
+  rlAfterAction(state,res);return true;
+}
+async function oRlRoll(){
+  if(_onlineBusy||RLS.busy||G.rlPending)return;
+  if(!isMyTurn()){toast('Not your turn');return;}
+  const n=rnd(1,6);
+  await oFastMutate(state=>rlApplyRoll(state,n),null,()=>SFX.illegal());
+}
+async function oRlMove(i){
+  if(_onlineBusy||RLS.busy||G.rlPending)return;
+  if(!isMyTurn())return;
+  RLS.clearChoices();
+  await oFastMutate(state=>rlApplyMove(state,i),null,()=>SFX.illegal());
+}
+// An away player: the die is thrown and the figure chosen for them.
+async function oRlAuto(){
+  const state=await dbRead(G.roomId);if(!state||!state.rl||state.winner)return;
+  const g=state.rl,pl=state.players[g.turn];
+  let rolledNow=false;
+  if(g.phase==='roll'){if(!rlApplyRoll(state,rnd(1,6)))return;rolledNow=true;}
+  if(state.rl.phase==='move')rlApplyMove(state,rlRules().bot(state.rl),rolledNow);
+  state.lastAct=esc(pl.name)+' was skipped (away too long).';
+  state._ts=Date.now();onSrv(state);
+  await dbWrite(G.roomId,state);
 }
 function rRealmsTable(){
   const online=G.isOnline,state=online?G.srv:null;
@@ -36797,8 +36907,9 @@ function rRealmsTable(){
   const botTurn=!online&&isBotPlayer(p);
   const phase=g?g.phase:'roll';
   const standings=players.map(pl=>{const c=pl.rlColor;const col=c!=null?RLS.worlds[c].css:'#ccc';return`<span class="y-standing-pill${pl===p?' active':''}" style="border-color:${col}55"><i class="rl-dot" style="background:${col}"></i>${avHTML(pl.avatar)}${esc(pl.name)}: ${rlHome(g,c)}/4 home</span>`;}).join('');
-  const busy=!!G.rlBusy;
-  let hint=G.llast||'';
+  const busy=!!G.rlBusy||!!G.rlPending||(typeof RLS!=='undefined'&&RLS.busy);
+  let hint=(online?state?.lastAct:G.llast)||'';
+  if(online&&g&&g.phase==='move'&&!mine)hint=esc(p.name)+' is choosing a figure…';
   if(!hint)hint=botTurn?esc(p.name)+' is thinking…':(!mine&&online)?'Waiting for '+esc(p.name)+'…':'Roll a six to bring a figure out.';
   let actionBar='';
   if(g&&g.winner==null){
@@ -36819,7 +36930,6 @@ function rRealmsTable(){
     ${talkStripHTML()}
   </div>`;
 }
-async function oRlRoll(){toast('Online Hidden Realms is coming back with the next build.');}
 /* ── Draw-it: the table ──
    Three looks in one screen: the pass-the-device gate, the artist's private word, and the canvas. */
 // Online: everyone is on their own device, so there is no pass-the-device gate -- the artist just sees
@@ -37846,6 +37956,7 @@ function rMatchEnd(){
   const isSB=(G.isOnline?G.srv?.gameId:G.selGame)==='shutbox';
   const isCR=(G.isOnline?G.srv?.gameId:G.selGame)==='chainreaction';
   const isAB=(G.isOnline?G.srv?.gameId:G.selGame)==='abyss';
+  const isRL=(G.isOnline?G.srv?.gameId:G.selGame)==='realms';
   const isWS=(G.isOnline?G.srv?.gameId:G.selGame)==='wordspin';
   const isTM=(G.isOnline?G.srv?.gameId:G.selGame)==='tablemind';
   const isBW=(G.isOnline?G.srv?.gameId:G.selGame)==='blackwater';
@@ -37856,7 +37967,7 @@ function rMatchEnd(){
   const c4Draw=isC4&&players.every(p=>p.c4Result==='draw');
   const chipGame=isPoker()||G.selGame==='blackjack'||G.selGame==='roulette'||G.selGame==='slots';
   const sorted=[...players].sort((a,b)=>isTN?tnRankKey(b)-tnRankKey(a):isSK?skRankKey(b)-skRankKey(a):isSB?stbRankKey(a)-stbRankKey(b):isHB?hbRankKey(b)-hbRankKey(a):isSM?smRank(b)-smRank(a):isLD?((b.dice?.length||0)-(a.dice?.length||0)||(b.ldOutAt||0)-(a.ldOutAt||0)):isBattle?((b.hand?.length||0)-(a.hand?.length||0)):chipGame?((b.chips||0)-(a.chips||0)):((b.totalScore||0)-(a.totalScore||0)));
-  const rows=sorted.map((p,i)=>`<div class="sr${i===0?' win':''}"><span class="sr-rank">${rankMark(i)}</span><span class="sr-av">${avHTML(p.avatar)}</span><span class="sr-name">${esc(p.name)}</span><span class="sr-delta" style="color:var(--paper3);">${isPS?esc(p.psLine||''):isWS?wsFmt(p.totalScore||0)+' points':isTM?tmEur(p.totalScore||0):isBW?((p.bwLeft||0)+' ship'+((p.bwLeft||0)!==1?'s':'')+' left'):isAB?(p.abPos>=100?'reached the top':'square '+(p.abPos||0)):isCR?(p.crRank===1?'last one standing':'knocked out on move '+(p.crOutAt||'?')):isSK?(p.sk&&p.sk.out?'out of discs':((p.sk&&(p.sk.hand.length+p.sk.stack.length))||0)+' discs left'):isTN?((p.tnCol||0)+' collapse'+((p.tnCol||0)!==1?'s':'')):isSB?(p.stbTiles===0?'shut the box!':(p.stbTiles||0)+' tile'+((p.stbTiles||0)!==1?'s':'')+' up'):(p.roundsWon||0)+' win'+((p.roundsWon||0)!==1?'s':'')}</span>${isC4?'<span class="sr-pts">'+(p.c4Result==='win'?'🏆':p.c4Result==='draw'?'½':'—')+'</span>':''}<span class="sr-pts"${isC4?' hidden':''} data-count="${isSK?((p.sk&&p.sk.pts)||0):isSB?(p.stbScore||0):isHB?(p.strikes||0):isSM?(p.order||[]).length:isLD?(p.dice?.length||0):isBattle?(p.hand?.length||0):chipGame?p.chips:(p.totalScore||0)}" data-count-suffix="${isSK?' ⭐':isSB?' pts':isHB?' 💥':isSM?' 🚩 · '+(p.cr||0)+' 💎':isLD?' 🎲':isBattle?' cards':chipGame?'c':''}">${isSK?((p.sk&&p.sk.pts)||0)+' ⭐':isSB?(p.stbScore||0)+' pts':isHB?(p.strikes||0)+' 💥':isSM?(p.order||[]).length+' 🚩 · '+(p.cr||0)+' 💎':isLD?(p.dice?.length||0)+' 🎲':isBattle?(p.hand?.length||0)+' cards':chipGame?p.chips+'c':p.totalScore||0}</span></div>`).join('');
+  const rows=sorted.map((p,i)=>`<div class="sr${i===0?' win':''}"><span class="sr-rank">${rankMark(i)}</span><span class="sr-av">${avHTML(p.avatar)}</span><span class="sr-name">${esc(p.name)}</span><span class="sr-delta" style="color:var(--paper3);">${isPS?esc(p.psLine||''):isWS?wsFmt(p.totalScore||0)+' points':isTM?tmEur(p.totalScore||0):isBW?((p.bwLeft||0)+' ship'+((p.bwLeft||0)!==1?'s':'')+' left'):isAB?(p.abPos>=100?'reached the top':'square '+(p.abPos||0)):isRL?((p.totalScore||0)+' of 4 figures home'):isCR?(p.crRank===1?'last one standing':'knocked out on move '+(p.crOutAt||'?')):isSK?(p.sk&&p.sk.out?'out of discs':((p.sk&&(p.sk.hand.length+p.sk.stack.length))||0)+' discs left'):isTN?((p.tnCol||0)+' collapse'+((p.tnCol||0)!==1?'s':'')):isSB?(p.stbTiles===0?'shut the box!':(p.stbTiles||0)+' tile'+((p.stbTiles||0)!==1?'s':'')+' up'):(p.roundsWon||0)+' win'+((p.roundsWon||0)!==1?'s':'')}</span>${isC4?'<span class="sr-pts">'+(p.c4Result==='win'?'🏆':p.c4Result==='draw'?'½':'—')+'</span>':''}<span class="sr-pts"${isC4?' hidden':''} data-count="${isSK?((p.sk&&p.sk.pts)||0):isSB?(p.stbScore||0):isHB?(p.strikes||0):isSM?(p.order||[]).length:isLD?(p.dice?.length||0):isBattle?(p.hand?.length||0):chipGame?p.chips:(p.totalScore||0)}" data-count-suffix="${isSK?' ⭐':isSB?' pts':isHB?' 💥':isSM?' 🚩 · '+(p.cr||0)+' 💎':isLD?' 🎲':isBattle?' cards':chipGame?'c':''}">${isSK?((p.sk&&p.sk.pts)||0)+' ⭐':isSB?(p.stbScore||0)+' pts':isHB?(p.strikes||0)+' 💥':isSM?(p.order||[]).length+' 🚩 · '+(p.cr||0)+' 💎':isLD?(p.dice?.length||0)+' 🎲':isBattle?(p.hand?.length||0)+' cards':chipGame?p.chips+'c':p.totalScore||0}</span></div>`).join('');
   const ms=G.matchStats;
   const ahr=ahIs(G.isOnline?G.srv?.gameId:G.selGame)?ahResultStats():null;
   const ahPool=(G.isOnline?G.srv?.gameId:G.selGame)==='pool',ahPong=(G.isOnline?G.srv?.gameId:G.selGame)==='pong',ahInv=(G.isOnline?G.srv?.gameId:G.selGame)==='invaders';

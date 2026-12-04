@@ -216,6 +216,7 @@ function loop(now){
 const DIE_POS={1:[[2,2]],2:[[1,1],[3,3]],3:[[1,1],[2,2],[3,3]],4:[[1,1],[1,3],[3,1],[3,3]],5:[[1,1],[1,3],[2,2],[3,1],[3,3]],6:[[1,1],[2,1],[3,1],[1,3],[2,3],[3,3]]};
 const DIE_TO={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
 async function roll(n){
+  st.busy=true;
   const d=$q('.rls-die'),c=$q('.rls-cube');d.style.display='block';
   const r=()=>360*Math.floor(rand(1,3.99));
   c.style.transition='none';c.style.transform=`rotateX(${Math.floor(rand(0,4))*90+25}deg) rotateY(${Math.floor(rand(0,4))*90-35}deg) rotateZ(${rand(-30,30)}deg)`;void c.offsetWidth;
@@ -224,7 +225,7 @@ async function roll(n){
   if(d.animate&&!st.fast)d.animate([{transform:'translateY(-300px) scale(.45)',opacity:0},{transform:'translateY(0) scale(1.18)',opacity:1,offset:.32},{transform:'translateY(-60px) scale(1.04)',offset:.5},{transform:'translateY(0) scale(1)',offset:.66},{transform:'translateY(-16px) scale(1)',offset:.8},{transform:'translateY(0) scale(1)'}],{duration:1150,easing:'ease-in-out'});
   [.28,.48,.64,.8].forEach((t0,i)=>setTimeout(()=>tone(260+i*40,.07,'square',.1),t0*1000));
   await wait(1.2);tone(190,.14,'square',.12);
-  await wait(.45);d.style.display='none';
+  await wait(.45);d.style.display='none';st.busy=false;
 }
 
 /* ═══ moving figures ═══ */
@@ -321,6 +322,7 @@ window.RLS={mount,sync,roll,move,choose,clearChoices,setFollow,shout,
   names:NAMES,worlds:WORLD,colors:COL,
   get busy(){return st.busy;},
   get shown(){return st.g;},
+  get mounted(){return !!(st.root&&st.root.isConnected);},
   set snd(v){st.snd=!!v;},
   set fast(v){st.fast=!!v;},
   get follow(){return st.follow;}};
