@@ -9,7 +9,7 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{height:100%;overflow:hidden;background:#06101a;color:#f6ecd2;font-family:Cormorant,Georgia,serif;touch-action:none}
 #bg{position:fixed;inset:0}
-#bg i{position:absolute;inset:-4%;background-size:cover;background-position:center;opacity:0;transition:opacity 1.6s;filter:saturate(.9) brightness(.62) blur(2px)}
+#bg i{position:absolute;inset:0;opacity:0;transition:opacity 1.6s}#bg i:nth-child(1){background:radial-gradient(ellipse at 22% 30%,rgba(60,150,80,.34),transparent 62%),linear-gradient(#0a1410,#05090a)}#bg i:nth-child(2){background:radial-gradient(ellipse at 78% 30%,rgba(230,180,60,.3),transparent 62%),linear-gradient(#0d0f1c,#06070d)}#bg i:nth-child(3){background:radial-gradient(ellipse at 78% 70%,rgba(70,130,230,.32),transparent 62%),linear-gradient(#08101c,#04070d)}#bg i:nth-child(4){background:radial-gradient(ellipse at 22% 70%,rgba(230,80,60,.3),transparent 62%),linear-gradient(#140a09,#080405)}
 #bg i.on{opacity:1}
 #bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,transparent 20%,rgba(3,8,14,.72) 100%)}
 #stage{position:fixed;inset:0;perspective:1500px;perspective-origin:50% 28%;overflow:hidden}
@@ -20,7 +20,7 @@ html,body{height:100%;overflow:hidden;background:#06101a;color:#f6ecd2;font-fami
 .flat{position:absolute;pointer-events:none}
 .bb{position:absolute;transform-origin:50% 100%;transform:rotateX(calc(var(--t) * -1deg)) translateY(calc(var(--lift,0) * -1px));pointer-events:none;will-change:transform}
 .bb img,.bb canvas{display:block;width:100%;height:100%;pointer-events:none}
-.fld{position:absolute;border-radius:50%;pointer-events:none;z-index:1;background:radial-gradient(circle,var(--c2,#fff) 0%,var(--c,#fff) 52%,transparent 74%);box-shadow:0 0 40px 12px var(--c,#fff)}
+.fld{position:absolute;border-radius:50%;pointer-events:none;z-index:1;mix-blend-mode:screen;background:radial-gradient(circle,#fff 0%,var(--c2,#fff) 22%,var(--c,#fff) 58%,transparent 78%);box-shadow:0 0 70px 26px var(--c,#fff),0 0 22px 6px var(--c2,#fff)}
 .pawn{pointer-events:auto;cursor:pointer}
 .pawn::before{content:"";position:absolute;left:-40%;right:-40%;top:-10%;bottom:-5%}
 .shadow{position:absolute;width:84px;height:34px;margin:-17px 0 0 -42px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.55),rgba(0,0,0,0) 70%);pointer-events:none}
@@ -308,8 +308,8 @@ const fieldKey=(x,y)=>{let b=null,d=1e9;for(const k of FLD.keys()){const f=FLD.g
 function lightAt(x,y,c,v=1){const f=FLD.get(fieldKey(x,y));if(!f)return;if(f.col!==c){f.col=c;f.e.style.setProperty('--c',rgb(COL[c],1,1.2));f.e.style.setProperty('--c2',rgb(COL[c],.9,1.5));}f.lit=Math.max(f.lit,v);}
 function fieldsUpdate(dt){
   FLD.forEach(f=>{let tgt=0;
-    for(const h of all)if(h.rel>=0&&!h.moving&&Math.abs(h.x-f.x)<10&&Math.abs(h.y-f.y)<10){tgt=.85;lightAt(f.x,f.y,h.color,0);}
-    f.lit=f.lit>tgt?Math.max(tgt,f.lit-dt*.5):Math.min(tgt,f.lit+dt*3);
+    for(const h of all)if(h.rel>=0&&!h.moving&&Math.abs(h.x-f.x)<10&&Math.abs(h.y-f.y)<10){tgt=1;lightAt(f.x,f.y,h.color,0);}
+    f.lit=f.lit>tgt?Math.max(tgt,f.lit-dt*.28):Math.min(tgt,f.lit+dt*3);
     f.e.style.opacity=f.lit.toFixed(3);});
 }
 function place(h){
@@ -331,7 +331,6 @@ const camT={fx:900,fy:900,f:.5,tilt:50},camC={...camT};
 let overview=false;
 function fit(){return Math.min(innerWidth/1950,innerHeight/1500);}
 function bgWorld(i){[...$('bg').children].forEach((e,k)=>{e.classList.toggle('on',k===i);});}
-[...$('bg').children].forEach((e,i)=>e.style.backgroundImage=`url(../assets/realms/${WORLD[i].bg})`);
 function worldAt(x,y){return x<900?(y<900?0:3):(y<900?1:2);}
 function setCam(mode,h){
   const f0=fit();
