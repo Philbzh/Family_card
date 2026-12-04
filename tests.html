@@ -11712,6 +11712,11 @@ async function runPresentation(A,W,frame){
       check('the page exists and leads back to the app',page.ok&&html.includes('href="CardTableV17_2fixed.html"'));
       let ended=0;
       if(!sandbox.error)for(let t=0;t<60;t++){const g=sandbox.ldNew([[0,2],[0,1,2],[0,1,2,3]][t%3]);let n=0;while(g.winner==null&&n++<6000){if(g.phase==='roll')sandbox.ldRoll(g,1+Math.random()*6|0);else sandbox.ldMove(g,sandbox.ldBot(g));}if(g.winner!=null)ended++;}
+      check('the page offers online tables (a code of four letters, one shared channel)',html.includes('Play with others online')&&html.includes("channel('hr:'+code")&&html.includes('Create a table'));
+      // two devices that apply the same announced dice and choices stay identical
+      let same=0;
+      if(!sandbox.error)for(let t=0;t<30;t++){const A=sandbox.ldNew([0,1,2,3]),B=sandbox.ldNew([0,1,2,3]);let n=0;while(A.winner==null&&n++<4000){if(A.phase==='roll'){const d=1+Math.random()*6|0;sandbox.ldRoll(A,d);sandbox.ldRoll(B,d);}else{const i=sandbox.ldBot(A);sandbox.ldMove(A,i);sandbox.ldMove(B,i);}}if(JSON.stringify(A)===JSON.stringify(B))same++;}
+      check('two devices applying the same announced dice and choices end in the same position',same===30,'same '+same);
       check('sixty computer games all end with a winner',ended===60,sandbox.error||('ended '+ended));
     });
   }
