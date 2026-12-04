@@ -132,6 +132,7 @@ const CSS=`
 @keyframes rlsbob{50%{transform:translateY(-14px)}}
 .rls-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .rls-die{position:absolute;left:50%;top:42%;width:112px;height:112px;margin:-56px;z-index:4;display:none;perspective:700px;pointer-events:none}
+.rls-dsc{position:absolute;inset:0;transform-style:preserve-3d}
 .rls-dsh{position:absolute;left:8%;right:8%;bottom:-16px;height:24px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.6),transparent 70%)}
 .rls-cube{position:absolute;inset:0;transform-style:preserve-3d;transition:transform 1.15s cubic-bezier(.12,.75,.22,1)}
 .rls-cube .f{position:absolute;inset:0;border-radius:19px;background:linear-gradient(155deg,#fdfbf3 0%,#e8dec4 100%);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:21px;box-shadow:inset 0 0 0 2px #d9cda8,inset 0 -8px 14px rgba(130,104,44,.28);backface-visibility:hidden}
@@ -218,6 +219,8 @@ const DIE_TO={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
 async function roll(n){
   st.busy=true;
   const d=$q('.rls-die'),c=$q('.rls-cube');d.style.display='block';
+  // the die is about one and a half fields wide, whatever the size of the board on screen
+  $q('.rls-dsc').style.transform='scale('+Math.max(.32,Math.min(.85,fit()*165/112)).toFixed(3)+')';
   const r=()=>360*Math.floor(rand(1,3.99));
   c.style.transition='none';c.style.transform=`rotateX(${Math.floor(rand(0,4))*90+25}deg) rotateY(${Math.floor(rand(0,4))*90-35}deg) rotateZ(${rand(-30,30)}deg)`;void c.offsetWidth;
   c.style.transition='transform 1.15s cubic-bezier(.12,.75,.22,1)';
@@ -290,7 +293,7 @@ function setFollow(on){st.follow=!!on;const b=$q('.rls-view');if(b)b.textContent
 function build(){
   const st0=document.createElement('style');st0.textContent=CSS;document.head.appendChild(st0);
   const root=document.createElement('div');root.className='rls';
-  root.innerHTML='<div class="rls-stage"><div class="rls-cam"><div class="rls-board" style="--t:14"><canvas class="rls-floor" width="1800" height="1800"></canvas></div></div></div><canvas class="rls-fx"></canvas><div class="rls-die"><i class="rls-dsh"></i><div class="rls-cube"></div></div><div class="rls-shout"></div><button class="rls-view" type="button">Follow</button>';
+  root.innerHTML='<div class="rls-stage"><div class="rls-cam"><div class="rls-board" style="--t:14"><canvas class="rls-floor" width="1800" height="1800"></canvas></div></div></div><canvas class="rls-fx"></canvas><div class="rls-die"><div class="rls-dsc"><i class="rls-dsh"></i><div class="rls-cube"></div></div></div><div class="rls-shout"></div><button class="rls-view" type="button">Follow</button>';
   st.root=root;st.cam=root.querySelector('.rls-cam');st.board=root.querySelector('.rls-board');st.fx=root.querySelector('.rls-fx');
   const cube=root.querySelector('.rls-cube');
   for(let v=1;v<=6;v++){const f=document.createElement('div');f.className='f f'+v;f.innerHTML=DIE_POS[v].map(([r,k])=>`<span class="pip" style="grid-row:${r};grid-column:${k}"></span>`).join('');cube.appendChild(f);}

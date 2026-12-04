@@ -10271,6 +10271,20 @@ async function runPresentation(A,W,frame){
       // the host starts it from the lobby
       const lobby={phase:'lobby',gameId:'realms',host:'a',players:[P('a','Anna',0),P('b','Ben',1),P('c','Cleo',2)].map(x=>({id:x.id,name:x.name,avatar:x.avatar})),_ts:Date.now()-5000};
       G.myPid='a';G.srv=clone(lobby);oStartGame(clone(lobby));seen.started=clone(G.srv);
+      // choosing a colour in the lobby
+      const asg=F('rlAssign');
+      seen.asgNone=asg([{id:'a'},{id:'b'}]).map(p=>p.id+p.rlColor).join();
+      seen.asgPick=asg([{id:'a',rlPref:3},{id:'b',rlPref:1},{id:'c'}]).map(p=>p.id+p.rlColor).join();
+      seen.asgClash=asg([{id:'a',rlPref:2},{id:'b',rlPref:2}]).map(p=>p.id+p.rlColor).join();
+      seen.asgOpp=asg([{id:'a',rlPref:1},{id:'b'}]).map(p=>p.id+p.rlColor).join();
+      const lob2={phase:'lobby',gameId:'realms',host:'a',players:[{id:'a',name:'Anna',avatar:A.AVATARS[0]},{id:'b',name:'Ben',avatar:A.AVATARS[1]},{id:'k',name:'Computer 1',avatar:A.AVATARS[2],bot:true}],_ts:Date.now()-5000};
+      DB=clone(lob2);G.myPid='a';G.isHost=true;G.srv=clone(DB);
+      await F('oRlSetColour')('a',3);seen.colA=clone(DB);
+      G.srv=clone(DB);G.myPid='b';await F('oRlSetColour')('b',3);seen.colTaken=clone(DB);
+      G.srv=clone(DB);await F('oRlSetColour')('a',0);seen.colOther=JSON.stringify(DB)===JSON.stringify(seen.colTaken);
+      G.myPid='a';G.srv=clone(DB);await F('oRlSetColour')('k',1);seen.colBot=clone(DB);
+      seen.colHtml=F('rLobby')();
+      G.srv=clone(DB);oStartGame(clone(DB));seen.colStart=clone(G.srv);
     } finally {
       W.eval('rnd=function(a,b){return Math.floor(Math.random()*(b-a+1))+a;}');
       W.eval('setTimeout=window.__origSetTimeoutRl');
@@ -10295,6 +10309,15 @@ async function runPresentation(A,W,frame){
       check('the host rolls for the computer seat on turn, and the room records it like any other roll',seen.botRoll.rl.moves===1&&seen.botRoll.rl.fx.roll.n===6&&seen.botRoll.rl.p[1][0]===0);
       check('with a choice the computer first rolls, then picks a figure in a second step',seen.botChoose.rl.phase==='move'&&seen.botChoose.rl.fx.move===null&&seen.botPick.rl.moves===seen.botChoose.rl.moves+1&&!!seen.botPick.rl.fx.move);
       check('on a computer’s turn nobody gets a Roll button',!/data-a="rlroll"/.test(seen.botHtml)&&/is playing/.test(seen.botHtml));
+      check('without a choice colours go in seat order and two players sit opposite each other',seen.asgNone==='a0,b2');
+      check('chosen colours are kept, players are put in clockwise colour order, the rest take what is free',seen.asgPick==='c0,b1,a3');
+      check('two players asking for the same colour: the first gets it, the other the opposite one',seen.asgClash==='b0,a2');
+      check('a lone choice makes the other player take the opposite colour',seen.asgOpp==='a1,b3');
+      check('a player claims a colour in the lobby',seen.colA.players[0].rlPref===3);
+      check('a colour that is taken cannot be claimed by someone else',seen.colTaken.players[1].rlPref===undefined);
+      check('nobody can change another person’s colour, but the host can set a computer player’s',seen.colOther&&seen.colBot.players[2].rlPref===1);
+      check('the lobby shows a colour row for everyone',(seen.colHtml.match(/rl-colrow/g)||[]).length===3&&/data-a="rl-col"/.test(seen.colHtml));
+      check('starting uses the choices: players in clockwise colour order, and the turn order follows the colours',seen.colStart.players.map(p=>p.id+p.rlColor).join()==='b0,k1,a3'&&seen.colStart.rl.colors.join()==='0,1,3'&&seen.colStart.players.every((p,i)=>p.rlColor===seen.colStart.rl.colors[i]));
       check('a player who is not on turn gets no Roll button, just who they are waiting for',wait.querySelectorAll('[data-a="rlroll"]').length===0&&/Watching/.test(wait.querySelector('.poker-actions').textContent));
       check('the player on turn gets the Roll button and the painted board',mine.querySelectorAll('[data-a="rlroll"]').length===1&&mine.querySelectorAll('#rl-stage').length===1);
     });

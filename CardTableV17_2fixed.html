@@ -3335,6 +3335,14 @@ button.bg-power-tokens.ready{border-color:var(--gold2);animation:bg-cell-call .9
 .game-realms{display:flex;flex-direction:column}
 .rl-wrap{flex:1 1 auto;min-height:0;padding:.3rem .5rem}
 #rl-stage{width:100%;height:calc(100dvh - 330px);min-height:280px;max-height:900px}
+.rl-colav{width:2.2rem;height:2.2rem;flex:none;border-radius:50%;overflow:hidden;display:block}
+.rl-colav img,.rl-colav>*{width:100%!important;height:100%!important;object-fit:cover;display:block}
+.rl-colrow{display:flex;align-items:center;gap:.6rem;padding:.3rem 0}
+.rl-colname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rl-sws{display:flex;gap:.4rem}
+.rl-swatch{width:2.2rem;height:2.2rem;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:radial-gradient(circle at 35% 30%,var(--c),color-mix(in srgb,var(--c) 45%,#000));cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;padding:0}
+.rl-swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--c),0 0 14px var(--c)}
+.rl-swatch.taken{opacity:.35}.rl-swatch:disabled{cursor:default}
 .rl-dot{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;margin-right:.3rem;vertical-align:middle}
 /* (old) the door to Hidden Realms */
 .realms-card{display:grid;grid-template-columns:1fr auto;gap:.2rem 1rem;align-items:center;margin:1rem 1.2rem 0;padding:1.1rem 1.2rem;border-radius:20px;text-decoration:none;flex-shrink:0;border:2px solid var(--gold);background:linear-gradient(115deg,#12402a 0%,#232a55 38%,#5a3b27 68%,#4a1c18 100%);box-shadow:0 10px 28px -10px #000;}
@@ -6553,7 +6561,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=491;
+const APP_BUILD=492;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -35799,8 +35807,8 @@ function oStartGame(rs){
         return;
       }
       if(rs.gameId==='realms'){
-        const players=rs.players.slice(0,4).map(p=>({...p,totalScore:0,c4Result:null}));
-        const cols=RLS.rules.colors(players.length);players.forEach((p,k)=>{p.rlColor=cols[k];});
+        const players=rlAssign(rs.players.slice(0,4).map(p=>({...p,totalScore:0,c4Result:null})));
+        const cols=players.map(p=>p.rlColor);
         const first=oFirst(players,'realms'),g=RLS.rules.new(cols);g.turn=first;g.moves=0;g.fx=null;
         const gs={phase:'game',gameId:'realms',host:rs.host,hr:rs.hr||G.hr,players,curIdx:first,first:_oFirstLast,rl:g,winner:null,winnerName:null,winnerAv:null,lastAct:'',round:1,_ts:Date.now()};
         G.srv=gs;dbWrite(G.roomId,gs).then(()=>{G.gp++;localStorage.setItem('ct_gp',G.gp);});
@@ -35941,7 +35949,7 @@ async function oRematch(){
   try{
     const rs=await dbRead(G.roomId);if(!rs||!rs.players||rs.players.length<2)return;
     const clean={arSeries:(G.arSeries&&!G.arSeries.over&&ahIs(rs.gameId))?G.arSeries:null,phase:'lobby',gameId:rs.gameId,host:rs.host,hr:rs.hr,bjBetAmount:rs.bjBetAmount,bigBlind:rs.bigBlind,smallBlind:rs.smallBlind,
-      players:rs.players.map(p=>({id:p.id,name:p.name,avatar:p.avatar,...(p.bot?{bot:true}:{})})),_ts:Date.now()};
+      players:rs.players.map(p=>({id:p.id,name:p.name,avatar:p.avatar,...(p.bot?{bot:true}:{}),...(p.rlColor!=null?{rlPref:p.rlColor}:{})})),_ts:Date.now()};
     _rematchStamp=Date.now();setTimeout(()=>{_rematchStamp=0;},4000);
     oStartGame(clean);
   } finally { _onlineBusy=false; }
@@ -36006,6 +36014,7 @@ function rLobby(){
       ${game.id==='bingo'&&G.isHost?bgOptionsHTML():''}
       ${game.id==='fourrow'&&G.isHost?c4OptionsHTML():''}
       ${game.id==='chainreaction'&&G.isHost?crOptionsHTML():''}
+      ${game.id==='realms'?rlColoursHTML(players):''}
       ${game.id==='realms'&&G.isHost?rlBotsHTML(players):''}
       ${game.id==='wordspin'&&G.isHost?wsOptionsHTML():''}${game.id==='tablemind'&&G.isHost?tmOptionsHTML():''}${game.id==='tablemind'?tmHcapSelfHTML():''}
       ${game.id==='blackwater'&&G.isHost?bwOptionsHTML():''}
@@ -36829,13 +36838,51 @@ function rlAfterRender(){
     if(g.phase==='move'&&g.winner==null&&!isBotPlayer(G.lp[g.turn]))RLS.choose(rlRules().color(g),rlRules().moves(g,g.die),i=>rlPick(i));
   }
 }
+/* ── Hidden Realms: choosing a colour in the lobby ──
+   Everyone may pick a free colour for themselves (the host also for the computer seats); nobody picking means the next free colour.
+   At the start the players are put in colour order (green, yellow, blue, red = clockwise), which is also the turn order. */
+function rlAssign(players){
+  const taken=new Set();
+  players.forEach(p=>{if(p.rlPref!=null&&p.rlPref>=0&&p.rlPref<=3&&!taken.has(p.rlPref)){p.rlColor=p.rlPref;taken.add(p.rlPref);}else p.rlColor=null;});
+  const free=()=>[0,1,2,3].filter(c=>!taken.has(c));
+  players.forEach(p=>{
+    if(p.rlColor!=null)return;
+    let pick=free()[0];
+    if(players.length===2&&taken.size===1){const o=([...taken][0]+2)%4;if(!taken.has(o))pick=o;}   // two players sit opposite each other
+    p.rlColor=pick;taken.add(pick);
+  });
+  return players.sort((a,b)=>a.rlColor-b.rlColor);
+}
+function rlColoursHTML(players){
+  const own=new Map();players.forEach(p=>{if(p.rlPref!=null)own.set(p.rlPref,p);});
+  const rows=players.map(pl=>{
+    const can=pl.id===G.myPid||(G.isHost&&pl.bot);
+    const sw=[0,1,2,3].map(c=>{
+      const owner=own.get(c),mine=pl.rlPref===c,takenByOther=owner&&owner!==pl;
+      const col=RLS.worlds[c].css;
+      return`<button class="rl-swatch${mine?' on':''}${takenByOther?' taken':''}" style="--c:${col}" data-a="rl-col" data-id="${esc(pl.id)}" data-c="${c}"${(can&&!takenByOther)?'':' disabled'} aria-pressed="${mine}" aria-label="${RLS.names[c]} — ${RLS.worlds[c].sub}${takenByOther?' (taken)':''}" title="${RLS.worlds[c].sub}">${takenByOther?avChar(owner.avatar):''}</button>`;}).join('');
+    return`<div class="rl-colrow"><span class="rl-colav">${avHTML(pl.avatar)}</span><span class="rl-colname">${esc(pl.name)}${pl.id===G.myPid?' (you)':''}</span><span class="rl-sws">${sw}</span></div>`;}).join('');
+  return`<div class="panel"><div class="panel-lbl">Choose your world</div>${rows}<p style="font-size:.78rem;color:var(--paper3);margin:.4rem 0 0">Tap a colour to claim it, tap it again to let it go. Without a choice you get the next free one.</p></div>`;
+}
+async function oRlSetColour(id,c){
+  if(!G.isOnline||_onlineBusy)return;
+  _onlineBusy=true;
+  try{
+    const rs=await dbRead(G.roomId);if(!rs||rs.phase!=='lobby'||rs.gameId!=='realms')return;
+    const pl=(rs.players||[]).find(p=>p.id===id);if(!pl)return;
+    if(!(id===G.myPid||(G.isHost&&pl.bot)))return;
+    if(rs.players.some(p=>p!==pl&&p.rlPref===c)){toast('That world is taken.');return;}
+    if(pl.rlPref===c)delete pl.rlPref;else pl.rlPref=c;
+    rs._ts=Date.now();onSrv(rs);await dbWrite(G.roomId,rs);
+  }finally{_onlineBusy=false;}
+}
 /* ── Hidden Realms: computer seats in an online room ──
    The host adds them in the lobby (they are players with bot:true and no device). The host's device plays them: a roll, then
    (when there is a choice) a move, each written to the room like a person's, so everybody sees the same show. */
 function rlBotsHTML(players){
   const bots=players.filter(p=>p.bot);
   return`<div class="panel"><div class="panel-lbl">Computer players</div>
-    ${bots.map(b=>`<div style="display:flex;align-items:center;gap:.6rem;padding:.25rem 0">${avHTML(b.avatar)}<span style="flex:1">${esc(b.name)}</span><button class="btn btn-ghost btn-sm" data-a="rl-delbot" data-id="${esc(b.id)}" aria-label="Remove ${esc(b.name)}">✕</button></div>`).join('')}
+    ${bots.map(b=>`<div style="display:flex;align-items:center;gap:.6rem;padding:.25rem 0"><span class="rl-colav">${avHTML(b.avatar)}</span><span style="flex:1">${esc(b.name)}</span><button class="btn btn-ghost btn-sm" data-a="rl-delbot" data-id="${esc(b.id)}" aria-label="Remove ${esc(b.name)}">✕</button></div>`).join('')}
     <button class="btn btn-ghost btn-full" data-a="rl-addbot"${players.length>=4?' disabled':''}>🤖 Add a computer player</button>
     <p style="font-size:.78rem;color:var(--paper3);margin:.4rem 0 0">The board seats four. Computer players are played from this device.</p></div>`;
 }
@@ -39075,6 +39122,7 @@ document.addEventListener('click',e=>{
   else if(a==='es-morse'){esMorsePlay(t.getAttribute('data-m'));}
   else if(a==='es-pend'){esPendPress(Date.now());}
   else if(a==='es-fuse'){esFuse();}
+  else if(a==='rl-col'){oRlSetColour(t.getAttribute('data-id'),+t.getAttribute('data-c'));}
   else if(a==='rl-addbot'){oRlAddBot();}
   else if(a==='rl-delbot'){oRlDelBot(t.getAttribute('data-id'));}
   else if(a==='rlroll'){G.isOnline?oRlRoll():rlRollLocal();}
