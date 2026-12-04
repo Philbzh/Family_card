@@ -130,11 +130,14 @@ function ldBot(g){
 
 /* ═══ the board, painted once ═══ */
 const S=120,BW=1800;
-const cellXY=(c,r)=>[(c+.5)*S,(r+.5)*S];
+/* the painted board is 1125 px; the 15 x 15 fields sit on its slabs (arms a little longer than wide) */
+const K=BW/1125,AX=[];for(let i=0;i<15;i++)AX.push((i<6?562.5-101.5-(5.5-i)*69.2:i<9?562.5+(i-7)*67.7:562.5+101.5+(i-8.5)*69.2)*K);
+const cellXY=(c,r)=>[AX[c],AX[r]];
+const YC=[[274,270],[859,270],[859,859],[274,859]].map(p=>[p[0]*K,p[1]*K]);
 const TRACK=[];
 const run=(c0,r0,c1,r1)=>{const n=Math.max(Math.abs(c1-c0),Math.abs(r1-r0));for(let i=0;i<=n;i++)TRACK.push([c0+Math.sign(c1-c0)*i,r0+Math.sign(r1-r0)*i]);};
 run(1,6,5,6);run(6,5,6,0);run(7,0,7,0);run(8,0,8,5);run(9,6,14,6);run(14,7,14,7);run(14,8,9,8);run(8,9,8,14);run(7,14,7,14);run(6,14,6,9);run(5,8,0,8);run(0,7,0,7);run(0,6,0,6);
-const N=52,YARD=[[3,3],[12,3],[12,12],[3,12]];
+const N=52,PADO=100;
 const LANEC=[k=>[k,7],k=>[7,k],k=>[14-k,7],k=>[7,14-k]];
 const WORLD=[
   {name:'The Enchanted Wilds',sub:'Enchanted Wilds',css:'#4fd27c',bg:'t-ancientwood.webp',ground:['#26502d','#336a3a','#1b3d27','#4f7f3a']},
@@ -146,9 +149,8 @@ const rgb=(c,a=1,k=1)=>`rgba(${Math.min(255,c[0]*k)|0},${Math.min(255,c[1]*k)|0}
 function blob(g,x,y,r,col,a){const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,col.replace('A',a));gr.addColorStop(1,col.replace('A',0));g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2);}
 function drawBoard(){
   const cv=$('floor'),g=cv.getContext('2d');
-  g.fillStyle='#2b2723';g.fillRect(0,0,BW,BW);
-  [[0,0,'wilds'],[1080,0,'observatory'],[1080,1080,'archive'],[0,1080,'vaults']].forEach(([x,y,k])=>g.drawImage(QI[k],x,y,720,720));
-  const quarter=(x0,y0,paint)=>{if(1)return;g.save();g.beginPath();g.rect(x0,y0,900,900);g.clip();g.translate(x0,y0);paint();g.restore();};
+  g.fillStyle='#2b2723';g.fillRect(0,0,BW,BW);g.imageSmoothingQuality='high';g.drawImage(BOARDIMG,0,0,BW,BW);
+  const OLD=()=>{const quarter=(x0,y0,paint)=>{if(1)return;g.save();g.beginPath();g.rect(x0,y0,900,900);g.clip();g.translate(x0,y0);paint();g.restore();};
   /* the Wilds: soft moss, tiny flowers, a stream */
   quarter(0,0,()=>{
     g.fillStyle='#2a5430';g.fillRect(0,0,900,900);
@@ -191,6 +193,7 @@ function drawBoard(){
   /* the arms keep the colour of the world they run through */
   [[0,0,WORLD[0]],[900,0,WORLD[1]],[900,900,WORLD[2]],[0,900,WORLD[3]]].forEach(([x,y],i)=>{
     const c=COL[i];g.save();g.beginPath();g.rect(x,y,900,900);g.clip();g.fillStyle=rgb(c,.1);g.fillRect(S*6,0,S*3,BW);g.fillRect(0,S*6,BW,S*3);g.restore();});
+  };
   /* every field of the path: a rounded slab, lit from the upper left */
   const slab=(c,r,col,star)=>{
     const [x,y]=cellXY(c,r),s=S*.82;
@@ -205,7 +208,7 @@ function drawBoard(){
   };
   /* a round plate of dark stone with a gold rim: it will light up under a figure */
   const disc=(c,r,col,star)=>{
-    const [x,y]=cellXY(c,r),rad=S*.4,ring=(rr,w,st)=>{g.lineWidth=w;g.strokeStyle=st;g.beginPath();g.arc(x,y,rr,0,7);g.stroke();};
+    const [x,y]=cellXY(c,r),rad=S*.37,ring=(rr,w,st)=>{g.lineWidth=w;g.strokeStyle=st;g.beginPath();g.arc(x,y,rr,0,7);g.stroke();};
     g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.arc(x+4,y+8,rad+4,0,7);g.fill();
     const gr=g.createRadialGradient(x-14,y-16,4,x,y,rad);
     if(col){gr.addColorStop(0,rgb(col,1,.62));gr.addColorStop(1,rgb(col,1,.3));}else{gr.addColorStop(0,'#5a5147');gr.addColorStop(1,'#2a2521');}
@@ -215,12 +218,13 @@ function drawBoard(){
   };
   TRACK.forEach((c,i)=>disc(c[0],c[1],i%13===0?COL[i/13]:null,i%13===8));
   for(let k=1;k<=5;k++)for(let w=0;w<4;w++){const c=LANEC[w](k);disc(c[0],c[1],COL[w]);}
-  /* the home yards: a round plate with four sockets */
-  YARD.forEach((y,i)=>{const [x,yy]=cellXY(y[0]-.5,y[1]-.5),c=COL[i];
+  /* the home yards: sockets on the painted plates */
+  YC.forEach((y,i)=>{const [x,yy]=y,c=COL[i];
     /* the plate itself is in the painted quarter; only the four sockets are drawn here */
-    [[-.9,-.9],[.9,-.9],[-.9,.9],[.9,.9]].forEach(([dx,dy])=>{const px=x+dx*S,py=yy+dy*S;g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.arc(px,py,S*.4,0,7);g.fill();g.strokeStyle=rgb(c,1,1.1);g.lineWidth=6;g.beginPath();g.arc(px,py,S*.34,0,7);g.stroke();g.fillStyle=rgb(c,.28,.7);g.beginPath();g.arc(px,py,S*.3,0,7);g.fill();});
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([dx,dy])=>{const px=x+dx*PADO,py=yy+dy*PADO;g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.arc(px,py,S*.4,0,7);g.fill();g.strokeStyle=rgb(c,1,1.1);g.lineWidth=6;g.beginPath();g.arc(px,py,S*.34,0,7);g.stroke();g.fillStyle=rgb(c,.28,.7);g.beginPath();g.arc(px,py,S*.3,0,7);g.fill();});
   });
-  /* the heart of the board */
+  return;
+  /* the heart of the board (now painted) */
   const cx=BW/2,cy=BW/2,R=S*1.5;
   g.fillStyle='rgba(0,0,0,.5)';g.beginPath();g.roundRect(cx-R+8,cy-R+12,R*2,R*2,18);g.fill();
   [[0,[0,0],[BW/2,0]],[0,0,0]].length;
@@ -263,7 +267,7 @@ const pieces=[[],[],[],[]];
 const all=[];
 const pawnImgs=COL.map(pawnArt);
 function mk(cls,w,h){const d=document.createElement('div');d.className=cls;d.style.width=w+'px';d.style.height=h+'px';board.appendChild(d);return d;}
-function yardPad(c,k){const y=YARD[c],o=[[-.9,-.9],[.9,-.9],[-.9,.9],[.9,.9]][k];const [x,yy]=cellXY(y[0]-.5,y[1]-.5);return[x+o[0]*S,yy+o[1]*S];}
+function yardPad(c,k){const o=[[-1,-1],[1,-1],[-1,1],[1,1]][k];return[YC[c][0]+o[0]*PADO,YC[c][1]+o[1]*PADO];}
 for(let c=0;c<4;c++)for(let k=0;k<4;k++){
   const h={color:c,k,rel:-1,x:0,y:0,lift:0,tilt:0,vis:true};
   h.sh=mk('shadow',84,34);h.el=mk('bb pawn',74,114);
@@ -294,13 +298,10 @@ function stand(url,x,y,h,o={}){
 const A='../assets/realms/';
 /* one great landmark per world, nothing else */
 /* each landmark stands in the outer corner of its own world, clear of the plate and the pawns */
-stand(A+'hr_wilds.webp',120,240,340);
-stand(A+'hr_observatory.webp',1680,240,400);
-stand(A+'hr_archive.webp',1690,1710,380);
-stand(A+'hr_vaults.webp',100,1710,230);
+/* the landmarks are painted into the board now */
 /* ═══ the fields light up under a figure and leave a fading trail ═══ */
 const FLD=new Map();
-const fieldKey=(x,y)=>Math.round(x/S-.5)+','+Math.round(y/S-.5);
+const fieldKey=(x,y)=>{let b=null,d=1e9;for(const k of FLD.keys()){const f=FLD.get(k),q=Math.hypot(f.x-x,f.y-y);if(q<d){d=q;b=k;}}return b;};
 [...TRACK,...[0,1,2,3].flatMap(w=>[1,2,3,4,5].map(k=>LANEC[w](k)))].forEach(([c,r])=>{
   const [x,y]=cellXY(c,r),e=mk('fld',96,96);e.style.left=(x-48)+'px';e.style.top=(y-48)+'px';e.style.opacity=0;
   FLD.set(c+','+r,{e,lit:0,col:-1,x,y});});
@@ -336,7 +337,7 @@ function setCam(mode,h){
   const f0=fit();
   if(mode==='island'||overview){camT.fx=900;camT.fy=860;camT.f=f0*1.02;camT.tilt=46;bgWorld(S2.g?worldAt(...(S2.focus?[S2.focus.x,S2.focus.y]:[0,0])):0);}
   else if(mode==='follow'&&h){camT.fx=h.x;camT.fy=h.y;camT.f=f0*(innerWidth<innerHeight?2.1:2.5);camT.tilt=54;bgWorld(worldAt(h.x,h.y));}
-  else if(mode==='seat'&&S2.g){const y=cellXY(YARD[ldColor(S2.g)][0]-.5,YARD[ldColor(S2.g)][1]-.5);camT.fx=900+(y[0]-900)*.38;camT.fy=900+(y[1]-900)*.38;camT.f=f0*1.1;camT.tilt=48;bgWorld(ldColor(S2.g));}
+  else if(mode==='seat'&&S2.g){const y=YC[ldColor(S2.g)];camT.fx=900+(y[0]-900)*.38;camT.fy=900+(y[1]-900)*.38;camT.f=f0*1.1;camT.tilt=48;bgWorld(ldColor(S2.g));}
 }
 function camFrame(){
   const k=.075;for(const a of['fx','fy','f','tilt'])camC[a]+=(camT[a]-camC[a])*k;
@@ -466,8 +467,8 @@ $('roll').onclick=()=>{if(S2.g&&!isBot(ldColor(S2.g)))doRoll();};
 $('view').onclick=()=>{overview=!overview;$('view').textContent=overview?'Follow':'Board';if(overview)setCam('island');else setCam(S2.mode,S2.focus);};
 let quitAt=0;$('menu').onclick=()=>{if(S2.g&&S2.g.winner==null&&Date.now()-quitAt>2500){quitAt=Date.now();say('Tap Players again to end this game.');return;}S2.game++;S2.busy=false;S2.g=null;tweens.length=0;clearChoices();setup();};
 addEventListener('resize',()=>setCam(overview?'island':S2.mode,S2.focus));
-const QI={};
-Promise.all(['wilds','observatory','archive','vaults'].map(k=>new Promise(ok=>{const i=new Image();i.onload=()=>{QI[k]=i;ok();};i.src='../assets/realms/hr_q_'+k+'.webp';}))).then(()=>{
+let BOARDIMG;
+new Promise(ok=>{BOARDIMG=new Image();BOARDIMG.onload=ok;BOARDIMG.src='../assets/realms/hr_board.webp';}).then(()=>{
 drawBoard();all.forEach(h=>setRel(h,-1));setCam('island');setup();requestAnimationFrame(loop);});
 </script>
 </body>
