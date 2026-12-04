@@ -15,7 +15,7 @@ let seed=7;const rand=(a=0,b=1)=>{seed=(seed*16807)%2147483647;return a+(b-a)*se
    Colours 0..3 clockwise: green, yellow, blue, red. */
 const LAST_TRACK=51,LAST=56;
 // as in the board game, everyone starts with one figure on their start field and three waiting on the plate
-function rlNew(colors){return{colors,p:[0,1,2,3].map(()=>[0,-1,-1,-1]),turn:0,die:0,phase:'roll',tries:0,winner:null};}
+function rlNew(colors,powers){return{colors,powers:!!powers,sh:[0,1,2,3].map(()=>[0,0,0,0]),p:[0,1,2,3].map(()=>[0,-1,-1,-1]),turn:0,die:0,phase:'roll',tries:0,winner:null};}
 const rlColor=g=>g.colors[g.turn];
 const rlField=(c,rel)=>rel>=0&&rel<=LAST_TRACK?(c*13+rel+51)%52:-1;   // the start field is the one just before the old start: index 51, 12, 25, 38 of the loop
 // the figures the roll `n` may move; a six must bring a figure out when one can come
@@ -24,6 +24,7 @@ function rlMoves(g,n){
   mine.forEach((rel,i)=>{
     const to=rel<0?(n===6?0:-9):rel+n;
     if(to<0||to>LAST||mine.includes(to))return;
+    if(g.powers&&rlShielded(g,c,rlField(c,to)))return;
     out.push({i,from:rel,to});
   });
   // a figure on the start field must leave it as soon as it can while others still wait on the plate (the rules of Mensch ärgere dich nicht)
@@ -31,7 +32,35 @@ function rlMoves(g,n){
   const leave=out.filter(m=>m.from<0);
   return leave.length?[leave[0]]:out;
 }
-function rlNext(g){g.turn=(g.turn+1)%g.colors.length;g.phase='roll';g.tries=0;}
+/* ═══ the powers of the four worlds (the Realms mode) ═══
+   The four star fields sit in the four worlds. A figure that STOPS exactly on one wakes that world's power:
+   Wilds — Thorns: the figure cannot be knocked off or thrown back until your next turn;
+   Observatory — Starlight: you roll again;
+   Archive — Summon: a figure waiting on your plate steps onto your start field (a rival standing there is knocked off);
+   Vaults — Plunder: the rival figure furthest along the track is thrown back six fields. */
+const rlStarWorld=f=>f>=0&&f%13===7?Math.floor(f/13):-1;
+const rlShielded=(g,c,f)=>f>=0&&g.colors.some(o=>o!==c&&g.p[o].some((r,k)=>rlField(o,r)===f&&g.sh&&g.sh[o]&&g.sh[o][k]));
+function rlPower(g,c,i,w){
+  if(w===0){g.sh[c][i]=1;return{w,kind:'thorns',c,i};}
+  if(w===1)return{w,kind:'star',c};
+  if(w===2){
+    const k=g.p[c].indexOf(-1);if(k<0||g.p[c].includes(0))return null;
+    const f=rlField(c,0);if(rlShielded(g,c,f))return null;
+    const pw={w,kind:'summon',c,i:k,hit:null};
+    g.colors.forEach(o=>{if(o!==c)g.p[o].forEach((r,q)=>{if(rlField(o,r)===f){pw.hit={c:o,i:q,from:r};g.p[o][q]=-1;if(g.sh[o])g.sh[o][q]=0;}});});
+    g.p[c][k]=0;return pw;
+  }
+  // Plunder
+  let best=null;
+  g.colors.forEach(o=>{if(o!==c)g.p[o].forEach((r,q)=>{if(r>=0&&r<=LAST_TRACK&&!(g.sh[o]&&g.sh[o][q])&&(!best||r>best.r))best={o,q,r};});});
+  if(!best)return null;
+  const occupied=(o,r)=>{const f=rlField(o,r);return g.colors.some(x=>g.p[x].some((rr,k)=>!(x===o&&k===best.q)&&rlField(x,rr)===f));};
+  let to=best.r-6;while(to>=0&&occupied(best.o,to))to--;
+  if(to<0)to=-1;
+  g.p[best.o][best.q]=to;
+  return{w,kind:'plunder',c:best.o,i:best.q,from:best.r,to};
+}
+function rlNext(g){g.turn=(g.turn+1)%g.colors.length;g.phase='roll';g.tries=0;if(g.sh)g.sh[g.colors[g.turn]]=[0,0,0,0];}
 // returns what happens: 'choose', 'again' (same player rolls once more) or 'pass'
 function rlRoll(g,n){
   if(g.winner!=null||g.phase!=='roll')return null;
@@ -49,9 +78,13 @@ function rlMove(g,i){
   const f=rlField(c,m.to);
   if(f>=0)g.colors.forEach(o=>{if(o!==c)g.p[o].forEach((r,k)=>{if(rlField(o,r)===f){res.hit={c:o,i:k,from:r};g.p[o][k]=-1;}});});
   g.p[c][i]=m.to;
+  if(res.hit&&g.sh&&g.sh[res.hit.c])g.sh[res.hit.c][res.hit.i]=0;
   if(g.p[c].every(r=>r>LAST_TRACK)){g.winner=c;g.phase='over';res.win=true;}
-  else if(g.die===6){g.phase='roll';g.tries=0;res.again=true;}
-  else rlNext(g);
+  else{
+    if(g.powers&&f>=0&&rlStarWorld(f)>=0)res.power=rlPower(g,c,i,rlStarWorld(f));
+    if(g.die===6||(res.power&&res.power.kind==='star')){g.phase='roll';g.tries=0;res.again=true;}
+    else rlNext(g);
+  }
   return res;
 }
 // the computer: knock others off, come out, get safe, otherwise push the leading figure; avoid stopping in front of rivals
@@ -65,6 +98,7 @@ function rlBot(g){
     if(f>=0&&g.colors.some(o=>o!==c&&g.p[o].some(r=>rlField(o,r)===f)))s+=100;
     if(m.from<0)s+=60;
     if(m.to>LAST_TRACK&&m.from<=LAST_TRACK)s+=50;
+    if(g.powers&&rlStarWorld(f)>=0)s+=28;
     s+=threat(rlField(c,m.from))*18-threat(f)*22;
     if(s>score){score=s;best=m;}
   });
@@ -109,9 +143,9 @@ function drawBoard(cv,img){
     if(col){gr.addColorStop(0,rgb(col,1,.62));gr.addColorStop(1,rgb(col,1,.3));}else{gr.addColorStop(0,'#5a5147');gr.addColorStop(1,'#2a2521');}
     g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();
     ring(rad,5,'#d7a845');ring(rad-9,2,'rgba(255,236,170,.28)');
-    if(star){g.fillStyle='rgba(232,200,114,.85)';g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?8:19;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}g.closePath();g.fill();}
+    if(star){const sc=Array.isArray(star)?star:null;if(sc)ring(rad-9,3,rgb(sc,.9,1.45));g.fillStyle=sc?rgb(sc,.95,1.4):'rgba(232,200,114,.85)';g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?8:19;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}g.closePath();g.fill();}
   };
-  TRACK.forEach((c,i)=>disc(c[0],c[1],i%13===12?COL[((i+1)/13)%4]:null,i%13===7));
+  TRACK.forEach((c,i)=>disc(c[0],c[1],i%13===12?COL[((i+1)/13)%4]:null,i%13===7?COL[Math.floor(i/13)]:false));
   for(let k=1;k<=5;k++)for(let w=0;w<4;w++){const c=LANEC[w](k);disc(c[0],c[1],COL[w]);}
   YC.forEach((y,i)=>{const [x,yy]=y,c=COL[i];
     [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([dx,dy])=>{const px=x+dx*PADO,py=yy+dy*PADO;g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.arc(px,py,S*.4,0,7);g.fill();g.strokeStyle=rgb(c,1,1.1);g.lineWidth=6;g.beginPath();g.arc(px,py,S*.34,0,7);g.stroke();g.fillStyle=rgb(c,.28,.7);g.beginPath();g.arc(px,py,S*.3,0,7);g.fill();});
@@ -130,6 +164,7 @@ const CSS=`
 .rls .fld{position:absolute;border-radius:50%;pointer-events:none;z-index:1;mix-blend-mode:screen;background:radial-gradient(circle,#fff 0%,var(--c2,#fff) 22%,var(--c,#fff) 58%,transparent 78%);box-shadow:0 0 90px 34px var(--c,#fff),0 0 26px 8px var(--c2,#fff)}
 .rls .pawn{pointer-events:auto;cursor:pointer}
 .rls .pawn::before{content:"";position:absolute;left:-40%;right:-40%;top:-10%;bottom:-5%}
+.rls .pawn.thorns img{filter:drop-shadow(0 0 10px #6dff9c) drop-shadow(0 0 24px #1f9a52)}
 .rls .shadow{position:absolute;width:84px;height:34px;margin:-17px 0 0 -42px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.55),rgba(0,0,0,0) 70%);pointer-events:none}
 .rls .target{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:7px solid #fff;box-shadow:0 0 24px currentColor,inset 0 0 24px currentColor;animation:rlspulse 1s ease-in-out infinite;pointer-events:none}
 @keyframes rlspulse{50%{transform:scale(1.14);opacity:.7}}
@@ -263,6 +298,25 @@ async function knockOff(h){
   await tween(.8,k=>{h.lift=(1-ease(k))*420;});
   h.lift=0;h.moving=false;h.rel=-1;burst(h.x,h.y,22,['#fff','#cfe'],.7,10);tone(90,.25,'sine',.3);
 }
+/* the powers of the worlds */
+const PW_NAME=['Thorns','Starlight','Summon','Plunder'];
+async function throwBack(v,to){
+  if(to<0){await knockOff(v);return;}
+  const a=[v.x,v.y],b=posOf(v,to);v.moving=true;st.shakeT=.45;tone(140,.5,'sawtooth',.2,60);burst(v.x,v.y,26,['#ffb35a','#fff'],1.1,50);
+  await tween(1,k=>{v.x=a[0]+(b[0]-a[0])*k;v.y=a[1]+(b[1]-a[1])*k;v.lift=Math.sin(k*Math.PI)*320;v.el.firstElementChild.style.transform=`rotate(${k*540}deg)`;});
+  v.el.firstElementChild.style.transform='';v.rel=to;v.lift=0;v.moving=false;lightAt(v.x,v.y,v.color,1);burst(v.x,v.y,16,['#fff','#ffd9a0'],.6,10);tone(220,.3,'sine',.2);
+}
+async function power(r,h){
+  const p=r.power,col=WORLD[p.w].css;
+  shout(PW_NAME[p.w]+'!',col);burst(h.x,h.y,34,[col,'#fff'],1.1,60);
+  [392,523,659,784].forEach((f,k)=>setTimeout(()=>tone(f+p.w*30,.22),k*90));
+  await wait(.55);
+  if(p.kind==='thorns'){h.el.classList.add('thorns');}
+  else if(p.kind==='summon'){const f=st.pieces[p.c][p.i];await hop(f,0,150,.7);if(p.hit)await knockOff(st.pieces[p.hit.c][p.hit.i]);}
+  else if(p.kind==='plunder'){await throwBack(st.pieces[p.c][p.i],p.to);}
+}
+// a shield glows on a figure until its owner's next turn
+function shields(g){st.all.forEach(h=>{h.el.classList.toggle('thorns',!!(g&&g.sh&&g.sh[h.color]&&g.sh[h.color][h.k]));});}
 /* shows what rlMove just did (the game state already holds the result) */
 // turn the chase view the way the figure is about to walk
 function face(h,to){const dx=to[0]-h.x,dy=to[1]-h.y;if(Math.hypot(dx,dy)>8)st.heading=-Math.atan2(dx,-dy)*180/Math.PI;}
@@ -281,6 +335,7 @@ async function move(r){
   else if(r.to>LAST_TRACK&&r.from<=LAST_TRACK){shout('Safe home!',WORLD[r.c].css);burst(h.x,h.y,36,['#ffd75e','#fff','#8df0b4'],1.2,70);[523,659,784].forEach((f,k)=>setTimeout(()=>tone(f,.25),k*110));}
   if(game!==st.game)return;
   setRel(h,r.to);
+  if(r.power)await power(r,h);
   if(r.win){st.focus=null;await win(r.c);}
   else await wait(.35);
   st.focus=null;st.busy=false;
@@ -302,6 +357,7 @@ function sync(g){
   st.game++;st.tweens.length=0;st.timeScale=1;st.busy=false;st.shakeT=0;clearChoices();
   const d=$q('.rls-die');if(d)d.style.display='none';
   st.g=g;
+  shields(g);
   st.all.forEach(h=>{const on=!!g&&g.colors.includes(h.color);h.on=on;h.el.style.display=on?'':'none';h.sh.style.display=on?'':'none';h.moving=false;setRel(h,on?g.p[h.color][h.k]:-1);});
 }
 function setFollow(on){st.follow=!!on;const b=$q('.rls-view');if(b){b.textContent=st.follow?'🎥 Chase view: on':'🎥 Chase view: off';b.setAttribute('aria-pressed',st.follow);}if(!st.follow)st.focus=null;}
@@ -337,8 +393,8 @@ function mount(el){
   if(st.root.parentNode!==el){el.innerHTML='';el.appendChild(st.root);}
   return st.ready;
 }
-window.RLS={mount,sync,roll,move,choose,clearChoices,setFollow,shout,
-  rules:{new:rlNew,moves:rlMoves,roll:rlRoll,move:rlMove,bot:rlBot,color:rlColor,field:rlField,colors:rlColors,LAST_TRACK,LAST},
+window.RLS={mount,sync,shields,roll,move,choose,clearChoices,setFollow,shout,
+  rules:{star:rlStarWorld,new:rlNew,moves:rlMoves,roll:rlRoll,move:rlMove,bot:rlBot,color:rlColor,field:rlField,colors:rlColors,LAST_TRACK,LAST},
   names:NAMES,worlds:WORLD,colors:COL,
   get busy(){return st.busy;},
   get shown(){return st.g;},

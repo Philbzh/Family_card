@@ -10236,6 +10236,34 @@ async function runPresentation(A,W,frame){
         check('a six with your own figure on the start field moves that one first',R.moves(g4,6).length===1&&R.moves(g4,6)[0].from===0&&R.moves(g4,6)[0].to===6);
         const g5=R.new([0,1]);g5.p[0]=[3,-1,-1,-1];R.roll(g5,6);
         check('a six brings the next figure out when the start field is free',R.moves(g5,6).some(m=>m.from===-1&&m.to===0)&&R.moves(g5,6).length===1);
+        // the powers of the four worlds
+        const pw=(cols,powers,fn)=>{const g=R.new(cols,powers);g.p=g.p.map(()=>[-1,-1,-1,-1]);fn(g);return g;};
+        const go=(g,n,i)=>{R.roll(g,n);return R.move(g,i);};
+        const gT=pw([0,1],true,g=>{g.p[0]=[5,-1,-1,-1];g.p[1]=[44,-1,-1,-1];});
+        const rT=go(gT,3,0);
+        check('Thorns: stopping on the Wilds star shields the figure',rT.power&&rT.power.kind==='thorns'&&gT.sh[0][0]===1&&gT.turn===1);
+        check('...and a rival cannot land on a shielded figure',gT.turn===1&&!R.moves(gT,3).some(m=>m.to===47));
+        go(gT,1,0);
+        check('...the shield ends when its owner’s next turn begins',gT.turn===0&&gT.sh[0][0]===0);
+        const gS=pw([0,1],true,g=>{g.p[1]=[5,-1,-1,-1];g.turn=1;});
+        const rS=go(gS,3,0);
+        check('Starlight: stopping on the Observatory star rolls again',rS.power&&rS.power.kind==='star'&&rS.again&&gS.phase==='roll'&&gS.turn===1);
+        const gU=pw([0,1,2,3],true,g=>{g.p[2]=[5,-1,-1,-1];g.p[0][1]=26;g.turn=2;});
+        const rU=go(gU,3,0);
+        check('Summon: stopping on the Archive star brings a figure out of the plate and knocks off a rival standing on the start field',rU.power&&rU.power.kind==='summon'&&gU.p[2][1]===0&&rU.power.hit&&gU.p[0][1]===-1);
+        const gP=pw([0,3],true,g=>{g.p[0]=[30,-1,-1,-1];g.p[3]=[5,-1,-1,-1];g.turn=1;});
+        const rP=go(gP,3,0);
+        check('Plunder: stopping on the Vaults star throws the leading rival back six fields',rP.power&&rP.power.kind==='plunder'&&rP.power.from===30&&gP.p[0][0]===24);
+        const gP2=pw([0,3],true,g=>{g.p[0]=[3,-1,-1,-1];g.p[3]=[5,-1,-1,-1];g.turn=1;});
+        go(gP2,3,0);
+        check('...a rival less than six fields along is thrown all the way home',gP2.p[0][0]===-1);
+        const gO=pw([0,1],false,g=>{g.p[0]=[5,-1,-1,-1];});
+        check('in the Classic rules the stars do nothing',!go(gO,3,0).power);
+        let endedP=0,sameP=0;
+        for(let t=0;t<40;t++){const g7=R.new(R.colors([2,3,4][t%3]),true);let n=0;while(g7.winner==null&&n++<8000){if(g7.phase==='roll')R.roll(g7,1+Math.random()*6|0);else R.move(g7,R.bot(g7));}if(g7.winner!=null)endedP++;}
+        for(let t=0;t<30;t++){const A3=R.new([0,1,2,3],true),B3=R.new([0,1,2,3],true);let n=0;while(A3.winner==null&&n++<6000){if(A3.phase==='roll'){const d=1+Math.random()*6|0;R.roll(A3,d);R.roll(B3,d);}else{const i=R.bot(A3);R.move(A3,i);R.move(B3,i);}}if(JSON.stringify(A3)===JSON.stringify(B3))sameP++;}
+        check('forty computer games with the powers all end with a winner',endedP===40,'ended '+endedP);
+        check('two devices applying the same dice and choices still end in the same position with the powers',sameP===30,'same '+sameP);
         const g6=R.new([0,1,2,3]);g6.p[0]=[51,-1,-1,-1];
         check('the loop has 52 fields: the last one (51) is the field before the home lane',R.field(0,0)===51&&R.field(0,51)===50&&R.LAST_TRACK===51);
       }
