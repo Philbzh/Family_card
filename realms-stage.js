@@ -120,7 +120,7 @@ const CSS=`
 .rls-cam{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;will-change:transform}
 .rls-board{position:absolute;left:-900px;top:-900px;width:1800px;height:1800px;transform-style:preserve-3d}
 .rls-floor{position:absolute;left:0;top:0;width:1800px;height:1800px}
-.rls .bb{position:absolute;transform-origin:50% 100%;transform:rotateX(calc(var(--t) * -1deg)) translateY(calc(var(--lift,0) * -1px));pointer-events:none;will-change:transform}
+.rls .bb{position:absolute;transform-origin:50% 100%;transform:rotateZ(calc(var(--r,0) * -1deg)) rotateX(calc(var(--t) * -1deg)) translateY(calc(var(--lift,0) * -1px));pointer-events:none;will-change:transform}
 .rls .bb img{display:block;width:100%;height:100%;pointer-events:none}
 .rls .fld{position:absolute;border-radius:50%;pointer-events:none;z-index:1;mix-blend-mode:screen;background:radial-gradient(circle,#fff 0%,var(--c2,#fff) 22%,var(--c,#fff) 58%,transparent 78%);box-shadow:0 0 90px 34px var(--c,#fff),0 0 26px 8px var(--c2,#fff)}
 .rls .pawn{pointer-events:auto;cursor:pointer}
@@ -145,8 +145,8 @@ const CSS=`
 .rls-view{position:absolute;right:10px;top:10px;z-index:6;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid rgba(212,168,67,.6);background:rgba(8,16,20,.82);color:#e6c36a;font:700 .8rem system-ui,sans-serif;cursor:pointer}
 `;
 const st={root:null,ready:null,img:null,pieces:[[],[],[],[]],all:[],FLD:new Map(),tweens:[],parts:[],busy:false,
-  follow:false,focus:null,snd:true,fast:false,g:null,onPick:null,choices:[],timeScale:1,shakeT:0,tilt:14,cx:900,cy:900,f:.3,
-  tgt:{fx:900,fy:900,f:.3,tilt:14},cur:{fx:900,fy:900,f:.3,tilt:14},last:0,ac:null,game:0};
+  follow:true,heading:0,focus:null,snd:true,fast:false,g:null,onPick:null,choices:[],timeScale:1,shakeT:0,tilt:14,cx:900,cy:900,f:.3,
+  tgt:{fx:900,fy:900,f:.3,tilt:14,rot:0,persp:2600,sy:0},cur:{fx:900,fy:900,f:.3,tilt:14,rot:0,persp:2600,sy:0},last:0,ac:null,game:0};
 const $q=(sel)=>st.root.querySelector(sel);
 function mk(cls,w,h){const d=document.createElement('div');d.className=cls;if(w)d.style.width=w+'px';if(h)d.style.height=h+'px';st.board.appendChild(d);return d;}
 
@@ -180,19 +180,28 @@ function setRel(h,rel){h.rel=rel;const p=posOf(h,rel);h.x=p[0];h.y=p[1];h.lift=0
 /* the camera: the whole board from above is the normal view; Follow zooms in on the moving figure */
 function fit(){const w=st.root.clientWidth||300,h=st.root.clientHeight||300;return Math.min((w-8)/1880,(h-8)/1880);}
 function aim(mode,h){
-  const f0=fit(),t=st.tgt;
-  if(st.follow&&mode==='follow'&&h){t.fx=h.x;t.fy=h.y;t.f=f0*(st.root.clientWidth<st.root.clientHeight?2.3:2.6);t.tilt=34;}
-  else{t.fx=900;t.fy=900;t.f=f0;t.tilt=14;}
+  const f0=fit(),t=st.tgt,w=st.root.clientWidth,hh=st.root.clientHeight;
+  if(st.follow&&mode==='follow'&&h){
+    // the chase view: low behind the figure, looking the way it walks, the road ahead of it
+    t.fx=h.x;t.fy=h.y;t.f=f0*(w<hh?2.5:2.8);t.tilt=62;t.rot=st.heading;t.persp=1100;t.sy=hh*.2;
+  }else{t.fx=900;t.fy=900;t.f=f0;t.tilt=14;t.rot=0;t.persp=2600;t.sy=0;}
 }
 function camFrame(){
-  const k=.08,c=st.cur,t=st.tgt;for(const a of['fx','fy','f','tilt'])c[a]+=(t[a]-c[a])*k;
-  st.cam.style.transform=`scale(${c.f}) rotateX(${c.tilt}deg) translate(${-(c.fx-900)}px,${-(c.fy-900)}px)`;
-  st.board.style.setProperty('--t',c.tilt.toFixed(2));
-  if(st.follow&&st.focus&&st.focus.moving)aim('follow',st.focus);
+  const k=.08,c=st.cur,t=st.tgt;
+  for(const a of['fx','fy','f','tilt','persp','sy'])c[a]+=(t[a]-c[a])*k;
+  const d=((t.rot-c.rot+540)%360)-180;c.rot+=d*k*1.1;
+  st.cam.style.transform=`translateY(${c.sy.toFixed(1)}px) scale(${c.f}) rotateX(${c.tilt}deg) rotateZ(${c.rot}deg) translate(${-(c.fx-900)}px,${-(c.fy-900)}px)`;
+  st.stageEl.style.perspective=c.persp.toFixed(0)+'px';
+  st.board.style.setProperty('--t',c.tilt.toFixed(2));st.board.style.setProperty('--r',c.rot.toFixed(2));
+  if(st.follow&&st.focus)aim('follow',st.focus);
 }
 /* sparks and dust in screen space */
-function boardToScreen(x,y,lift=0){const c=st.cur,r=c.tilt*Math.PI/180,f=c.f,dx=(x-c.fx),dy=(y-c.fy),P=2600;
-  const Y=dy*Math.cos(r),Z=dy*Math.sin(r)*f,s=P/(P-Z);return[st.root.clientWidth/2+dx*f*s,st.root.clientHeight/2+(Y*f-lift*f)*s];}
+function boardToScreen(x,y,lift=0){
+  const c=st.cur,tr=c.tilt*Math.PI/180,rr=c.rot*Math.PI/180,f=c.f,P=c.persp;
+  let dx=x-c.fx,dy=y-c.fy;[dx,dy]=[dx*Math.cos(rr)-dy*Math.sin(rr),dx*Math.sin(rr)+dy*Math.cos(rr)];
+  const Y=dy*Math.cos(tr),Z=dy*Math.sin(tr)*f,s=P/(P-Z);
+  return[st.root.clientWidth/2+dx*f*s,st.root.clientHeight/2+c.sy+(Y*f-lift*f)*s];
+}
 function burst(x,y,n,cols,power=1,lift=40){const [sx,sy]=boardToScreen(x,y,lift);for(let i=0;i<n;i++){const a=rand(0,6.28),s=rand(2,9)*power;st.parts.push({x:sx,y:sy,vx:Math.cos(a)*s,vy:Math.sin(a)*s-rand(1,5),l:rand(.6,1.3),c:cols[i%cols.length],r:rand(2,5.5)});}}
 function fxFrame(dt){
   const cv=st.fx,w=st.root.clientWidth,h=st.root.clientHeight;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
@@ -237,7 +246,7 @@ async function hop(h,rel,high=60,dur=.3){
   const a=[h.x,h.y],b=posOf(h,rel);h.moving=true;
   await tween(dur,k=>{h.x=a[0]+(b[0]-a[0])*k;h.y=a[1]+(b[1]-a[1])*k;h.lift=Math.sin(k*Math.PI)*high;});
   h.rel=rel;h.lift=0;h.moving=false;lightAt(h.x,h.y,h.color,1);tone(300+rel*9,.1);burst(h.x,h.y,5,['#e8dcb0'],.4,6);
-  await tween(.12,k=>{h.el.style.transform=`rotateX(calc(var(--t) * -1deg)) scaleY(${1-Math.sin(k*Math.PI)*.12}) scaleX(${1+Math.sin(k*Math.PI)*.1})`;});h.el.style.transform='';
+  await tween(.12,k=>{h.el.style.transform=`rotateZ(calc(var(--r,0) * -1deg)) rotateX(calc(var(--t) * -1deg)) scaleY(${1-Math.sin(k*Math.PI)*.12}) scaleX(${1+Math.sin(k*Math.PI)*.1})`;});h.el.style.transform='';
 }
 async function knockOff(h){
   const start=[h.x,h.y],home=yardPad(h.color,h.k),dir=[start[0]-900,start[1]-900],len=Math.hypot(...dir)||1;
@@ -250,12 +259,15 @@ async function knockOff(h){
   h.lift=0;h.moving=false;h.rel=-1;burst(h.x,h.y,22,['#fff','#cfe'],.7,10);tone(90,.25,'sine',.3);
 }
 /* shows what rlMove just did (the game state already holds the result) */
+// turn the chase view the way the figure is about to walk
+function face(h,to){const dx=to[0]-h.x,dy=to[1]-h.y;if(Math.hypot(dx,dy)>8)st.heading=-Math.atan2(dx,-dy)*180/Math.PI;}
 async function move(r){
   const game=st.game;st.busy=true;clearChoices();
   const h=st.pieces[r.c][r.i];st.focus=h;aim('follow',h);
   await wait(.3);
-  if(r.from<0)await hop(h,0,150,.7);
+  if(r.from<0){face(h,posOf(h,0));await hop(h,0,150,.7);}
   else for(let rel=r.from+1;rel<=r.to&&game===st.game;rel++){
+    face(h,posOf(h,rel));
     const blocked=rel<r.to&&st.all.some(o=>o!==h&&o.on&&o.rel>=0&&Math.hypot(o.x-posOf(h,rel)[0],o.y-posOf(h,rel)[1])<20);
     await hop(h,rel,blocked||(r.hit&&rel===r.to)?120:55,blocked?.4:.28);
   }
@@ -264,7 +276,7 @@ async function move(r){
   else if(r.to>LAST_TRACK&&r.from<=LAST_TRACK){shout('Safe home!',WORLD[r.c].css);burst(h.x,h.y,36,['#ffd75e','#fff','#8df0b4'],1.2,70);[523,659,784].forEach((f,k)=>setTimeout(()=>tone(f,.25),k*110));}
   if(game!==st.game)return;
   setRel(h,r.to);
-  if(r.win)await win(r.c);
+  if(r.win){st.focus=null;await win(r.c);}
   else await wait(.35);
   st.focus=null;st.busy=false;
 }
@@ -287,14 +299,14 @@ function sync(g){
   st.g=g;
   st.all.forEach(h=>{const on=!!g&&g.colors.includes(h.color);h.on=on;h.el.style.display=on?'':'none';h.sh.style.display=on?'':'none';h.moving=false;setRel(h,on?g.p[h.color][h.k]:-1);});
 }
-function setFollow(on){st.follow=!!on;const b=$q('.rls-view');if(b)b.textContent=st.follow?'Whole board':'Follow';if(!st.follow)st.focus=null;}
+function setFollow(on){st.follow=!!on;const b=$q('.rls-view');if(b){b.textContent=st.follow?'🎥 Chase view: on':'🎥 Chase view: off';b.setAttribute('aria-pressed',st.follow);}if(!st.follow)st.focus=null;}
 
 /* ═══ building the stage ═══ */
 function build(){
   const st0=document.createElement('style');st0.textContent=CSS;document.head.appendChild(st0);
   const root=document.createElement('div');root.className='rls';
-  root.innerHTML='<div class="rls-stage"><div class="rls-cam"><div class="rls-board" style="--t:14"><canvas class="rls-floor" width="1800" height="1800"></canvas></div></div></div><canvas class="rls-fx"></canvas><div class="rls-die"><div class="rls-dsc"><i class="rls-dsh"></i><div class="rls-cube"></div></div></div><div class="rls-shout"></div><button class="rls-view" type="button">Follow</button>';
-  st.root=root;st.cam=root.querySelector('.rls-cam');st.board=root.querySelector('.rls-board');st.fx=root.querySelector('.rls-fx');
+  root.innerHTML='<div class="rls-stage"><div class="rls-cam"><div class="rls-board" style="--t:14"><canvas class="rls-floor" width="1800" height="1800"></canvas></div></div></div><canvas class="rls-fx"></canvas><div class="rls-die"><div class="rls-dsc"><i class="rls-dsh"></i><div class="rls-cube"></div></div></div><div class="rls-shout"></div><button class="rls-view" type="button" aria-pressed="true">🎥 Chase view: on</button>';
+  st.root=root;st.stageEl=root.querySelector('.rls-stage');st.cam=root.querySelector('.rls-cam');st.board=root.querySelector('.rls-board');st.fx=root.querySelector('.rls-fx');
   const cube=root.querySelector('.rls-cube');
   for(let v=1;v<=6;v++){const f=document.createElement('div');f.className='f f'+v;f.innerHTML=DIE_POS[v].map(([r,k])=>`<span class="pip" style="grid-row:${r};grid-column:${k}"></span>`).join('');cube.appendChild(f);}
   root.querySelector('.rls-view').addEventListener('click',e=>{e.stopPropagation();setFollow(!st.follow);});
