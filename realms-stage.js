@@ -183,7 +183,7 @@ function aim(mode,h){
   const f0=fit(),t=st.tgt,w=st.root.clientWidth,hh=st.root.clientHeight;
   if(st.follow&&mode==='follow'&&h){
     // the chase view: low behind the figure, looking the way it walks, the road ahead of it
-    t.fx=h.x;t.fy=h.y;t.f=f0*(w<hh?2.5:2.8);t.tilt=62;t.rot=st.heading;t.persp=1100;t.sy=hh*.2;
+    t.fx=h.x;t.fy=h.y;t.f=f0*(w<hh?1.7:1.9);t.tilt=58;t.rot=st.heading;t.persp=1100;t.sy=hh*.2;
   }else{t.fx=900;t.fy=900;t.f=f0;t.tilt=14;t.rot=0;t.persp=2600;t.sy=0;}
 }
 function camFrame(){
