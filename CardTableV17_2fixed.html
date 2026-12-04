@@ -6227,6 +6227,8 @@ const ACHIEVEMENTS=[
   {id:'rl-first',icon:'🗡️',name:'Into the Realms',desc:'Played a game of Hidden Realms',check:()=>getHistory().some(h=>h.game==='realms')},
   {id:'rl-win',icon:'🏰',name:'Lord of the Realms',desc:'Won a game of Hidden Realms',check:()=>getHistory().some(h=>h.game==='realms'&&h.winner===G.myName)},
   {id:'rl-three',icon:'👑',name:'Ruler of Four Worlds',desc:'Won three games of Hidden Realms',check:()=>getHistory().filter(h=>h.game==='realms'&&h.winner===G.myName).length>=3},
+  {id:'rl-hunter',icon:'🗡️',name:'Realm Hunter',desc:'Sent five figures home in one game of Hidden Realms',check:()=>getHistory().some(h=>h.game==='realms'&&h.stats&&h.stats.rl&&h.stats.rl[G.myName]&&h.stats.rl[G.myName].cap>=5)},
+  {id:'rl-revenge',icon:'🔥',name:'Sweet Revenge',desc:'Sent home the very player who had just sent you home',check:()=>getHistory().some(h=>h.game==='realms'&&h.stats&&h.stats.rl&&h.stats.rl[G.myName]&&h.stats.rl[G.myName].rev>=1)},
   {id:'rl-online',icon:'🌐',name:'Across the Realms',desc:'Played Hidden Realms with family on their own devices',check:()=>getHistory().some(h=>h.game==='realms'&&h.mode==='online')},
   // — The Gauntlet (retired: a trophy stays for whoever earned it, and is hidden from everybody else) —
   {id:'gt-first',retired:true,icon:'🏁',name:'Off the Starting Pad',desc:'Played a game of The Gauntlet',check:()=>getHistory().some(h=>h.game==='gauntlet')},
@@ -6562,7 +6564,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=496;
+const APP_BUILD=497;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -30880,7 +30882,7 @@ function onSrvCore(state){
           if(state.winner===G.myPid){G.tw++;localStorage.setItem('ct_tw',G.tw);}
           addHistory({game:'realms',winner:state.winnerName,winnerAvatar:state.winnerAv,date:new Date().toISOString(),players:(state.players||[]).map(p=>p.name),mode:'online',
             moment:state.moment||`${state.winnerName} brings all four figures home.`,
-            stats:{cardsPlayed:G.matchStats.cardsPlayed,comebacks:G.matchStats.comebacks,reactions:G.matchStats.reactions}});
+            stats:{cardsPlayed:G.matchStats.cardsPlayed,comebacks:G.matchStats.comebacks,reactions:G.matchStats.reactions,rl:state.rl?rlStats(state.rl,state.players):undefined}});
           _rlEndAt=Date.now()+5600;
           setTimeout(()=>{if(G.isOnline&&G.srv&&G.srv.gameId==='realms'&&G.srv.winner){G.scr='matchend';render();}},5650);
         }
@@ -36770,6 +36772,8 @@ function lDealRealms(){
   SFX.deal();
   G.scr='table';
 }
+// what each player did in a game (stored with the history row; the trophies read it)
+function rlStats(g,players){const o={};(players||[]).forEach(p=>{o[p.name]={cap:(g.cap&&g.cap[p.rlColor])||0,rev:(g.rev&&g.rev[p.rlColor])||0};});return o;}
 function rlHome(g,c){return g?g.p[c].filter(r=>r>rlRules().LAST_TRACK).length:0;}
 function rlSeatName(k){const pl=G.lp[k];return pl?esc(pl.name):'';}
 async function rlRollLocal(){
@@ -36801,7 +36805,7 @@ async function rlDoMove(i){
   G.rlBusy=true;RLS.snd=G.snd;
   await RLS.move(r);
   G.lcur=g.turn;
-  if(r.hit){const v=G.lp.find(x=>x.rlColor===r.hit.c);G.llast=esc(pl.name)+' sends '+esc(v?v.name:'a rival')+' home!';SFX.bust&&SFX.bust();}
+  if(r.hit){const v=G.lp.find(x=>x.rlColor===r.hit.c);G.llast=(r.revenge?'Revenge! ':'')+esc(pl.name)+' sends '+esc(v?v.name:'a rival')+' home!';SFX.bust&&SFX.bust();}
   else if(r.to>rlRules().LAST_TRACK&&r.from<=rlRules().LAST_TRACK)G.llast=esc(pl.name)+' brings a figure safely home.';
   else G.llast=r.again?'A six: roll again!':'';
   if(r.power)G.llast=rlPowerText(r,c=>{const x=G.lp.find(q=>q.rlColor===c);return x?x.name:'a rival';})+(r.hit?' '+G.llast:'');
@@ -36810,14 +36814,14 @@ async function rlDoMove(i){
 }
 function rlEnd(c){
   const winner=G.lp.find(x=>x.rlColor===c)||G.lp[0];
-  G.lp.forEach(x=>{x.totalScore=rlHome(G.rl,x.rlColor);});
+  G.lp.forEach(x=>{x.totalScore=rlHome(G.rl,x.rlColor);x.rlCap=(G.rl.cap&&G.rl.cap[x.rlColor])||0;});
   G.tw++;localStorage.setItem('ct_tw',G.tw);
   SFX.win();v14WinnerBurst();celebrateWin(winner.name,winner.avatar);fxPulse('gold');
   const wIdx=G.lp.findIndex(x=>x===winner);if(wIdx>=0)fxSeatGlow(wIdx,'gold');
   addHistory({game:'realms',winner:winner.name,winnerAvatar:winner.avatar,date:new Date().toISOString(),
     players:G.lp.map(x=>x.name),
     moment:`${winner.name} brings all four figures home to the ${RLS.worlds[c].sub}.`,
-    stats:{cardsPlayed:G.matchStats.cardsPlayed,comebacks:G.matchStats.comebacks,reactions:G.matchStats.reactions}});
+    stats:{cardsPlayed:G.matchStats.cardsPlayed,comebacks:G.matchStats.comebacks,reactions:G.matchStats.reactions,rl:rlStats(G.rl,G.lp)}});
   G.rlBusy=false;
   setTimeout(()=>{if(G.scr==='table'&&G.selGame==='realms'){G.scr='matchend';render();}},400);
 }
@@ -36989,13 +36993,13 @@ function rlAfterAction(state,res){
   const g=state.rl,pl=state.players[g.colors.indexOf(rlRules().color(g))]||state.players[0];
   state.curIdx=g.turn;
   const who=esc(state.players[res&&res.c!=null?g.colors.indexOf(res.c):g.turn]?.name||'');
-  if(res&&res.hit){const v=state.players[g.colors.indexOf(res.hit.c)];state.lastAct=who+' sends '+esc(v?v.name:'a rival')+' home!';}
+  if(res&&res.hit){const v=state.players[g.colors.indexOf(res.hit.c)];state.lastAct=(res.revenge?'Revenge! ':'')+who+' sends '+esc(v?v.name:'a rival')+' home!';}
   else if(res&&res.to>rlRules().LAST_TRACK&&res.from<=rlRules().LAST_TRACK)state.lastAct=who+' brings a figure safely home.';
   else if(g.fx&&g.fx.roll)state.lastAct=who+' rolled '+g.fx.roll.n+'.';
   if(res&&res.power)state.lastAct=rlPowerText(res,c=>{const x=state.players[g.colors.indexOf(c)];return x?x.name:'a rival';});
   if(g.winner!=null){
     const wp=state.players[g.colors.indexOf(g.winner)];
-    state.players.forEach(p=>{p.totalScore=rlHome(g,p.rlColor);p.c4Result=p===wp?'win':'loss';});
+    state.players.forEach(p=>{p.totalScore=rlHome(g,p.rlColor);p.rlCap=(g.cap&&g.cap[p.rlColor])||0;p.c4Result=p===wp?'win':'loss';});
     state.winner=wp.id;state.winnerName=wp.name;state.winnerAv=wp.avatar;
     state.moment=`${wp.name} brings all four figures home to the ${RLS.worlds[g.winner].sub}.`;
     state.lastAct=esc(wp.name)+' wins the Realms.';
@@ -38107,7 +38111,7 @@ function rMatchEnd(){
   const c4Draw=isC4&&players.every(p=>p.c4Result==='draw');
   const chipGame=isPoker()||G.selGame==='blackjack'||G.selGame==='roulette'||G.selGame==='slots';
   const sorted=[...players].sort((a,b)=>isTN?tnRankKey(b)-tnRankKey(a):isSK?skRankKey(b)-skRankKey(a):isSB?stbRankKey(a)-stbRankKey(b):isHB?hbRankKey(b)-hbRankKey(a):isSM?smRank(b)-smRank(a):isLD?((b.dice?.length||0)-(a.dice?.length||0)||(b.ldOutAt||0)-(a.ldOutAt||0)):isBattle?((b.hand?.length||0)-(a.hand?.length||0)):chipGame?((b.chips||0)-(a.chips||0)):((b.totalScore||0)-(a.totalScore||0)));
-  const rows=sorted.map((p,i)=>`<div class="sr${i===0?' win':''}"><span class="sr-rank">${rankMark(i)}</span><span class="sr-av">${avHTML(p.avatar)}</span><span class="sr-name">${esc(p.name)}</span><span class="sr-delta" style="color:var(--paper3);">${isPS?esc(p.psLine||''):isWS?wsFmt(p.totalScore||0)+' points':isTM?tmEur(p.totalScore||0):isBW?((p.bwLeft||0)+' ship'+((p.bwLeft||0)!==1?'s':'')+' left'):isAB?(p.abPos>=100?'reached the top':'square '+(p.abPos||0)):isRL?((p.totalScore||0)+' of 4 figures home'):isCR?(p.crRank===1?'last one standing':'knocked out on move '+(p.crOutAt||'?')):isSK?(p.sk&&p.sk.out?'out of discs':((p.sk&&(p.sk.hand.length+p.sk.stack.length))||0)+' discs left'):isTN?((p.tnCol||0)+' collapse'+((p.tnCol||0)!==1?'s':'')):isSB?(p.stbTiles===0?'shut the box!':(p.stbTiles||0)+' tile'+((p.stbTiles||0)!==1?'s':'')+' up'):(p.roundsWon||0)+' win'+((p.roundsWon||0)!==1?'s':'')}</span>${isC4?'<span class="sr-pts">'+(p.c4Result==='win'?'🏆':p.c4Result==='draw'?'½':'—')+'</span>':''}<span class="sr-pts"${isC4?' hidden':''} data-count="${isSK?((p.sk&&p.sk.pts)||0):isSB?(p.stbScore||0):isHB?(p.strikes||0):isSM?(p.order||[]).length:isLD?(p.dice?.length||0):isBattle?(p.hand?.length||0):chipGame?p.chips:(p.totalScore||0)}" data-count-suffix="${isSK?' ⭐':isSB?' pts':isHB?' 💥':isSM?' 🚩 · '+(p.cr||0)+' 💎':isLD?' 🎲':isBattle?' cards':chipGame?'c':''}">${isSK?((p.sk&&p.sk.pts)||0)+' ⭐':isSB?(p.stbScore||0)+' pts':isHB?(p.strikes||0)+' 💥':isSM?(p.order||[]).length+' 🚩 · '+(p.cr||0)+' 💎':isLD?(p.dice?.length||0)+' 🎲':isBattle?(p.hand?.length||0)+' cards':chipGame?p.chips+'c':p.totalScore||0}</span></div>`).join('');
+  const rows=sorted.map((p,i)=>`<div class="sr${i===0?' win':''}"><span class="sr-rank">${rankMark(i)}</span><span class="sr-av">${avHTML(p.avatar)}</span><span class="sr-name">${esc(p.name)}</span><span class="sr-delta" style="color:var(--paper3);">${isPS?esc(p.psLine||''):isWS?wsFmt(p.totalScore||0)+' points':isTM?tmEur(p.totalScore||0):isBW?((p.bwLeft||0)+' ship'+((p.bwLeft||0)!==1?'s':'')+' left'):isAB?(p.abPos>=100?'reached the top':'square '+(p.abPos||0)):isRL?((p.totalScore||0)+' of 4 home'+(p.rlCap?' · '+p.rlCap+' sent home':'')):isCR?(p.crRank===1?'last one standing':'knocked out on move '+(p.crOutAt||'?')):isSK?(p.sk&&p.sk.out?'out of discs':((p.sk&&(p.sk.hand.length+p.sk.stack.length))||0)+' discs left'):isTN?((p.tnCol||0)+' collapse'+((p.tnCol||0)!==1?'s':'')):isSB?(p.stbTiles===0?'shut the box!':(p.stbTiles||0)+' tile'+((p.stbTiles||0)!==1?'s':'')+' up'):(p.roundsWon||0)+' win'+((p.roundsWon||0)!==1?'s':'')}</span>${isC4?'<span class="sr-pts">'+(p.c4Result==='win'?'🏆':p.c4Result==='draw'?'½':'—')+'</span>':''}<span class="sr-pts"${isC4?' hidden':''} data-count="${isSK?((p.sk&&p.sk.pts)||0):isSB?(p.stbScore||0):isHB?(p.strikes||0):isSM?(p.order||[]).length:isLD?(p.dice?.length||0):isBattle?(p.hand?.length||0):chipGame?p.chips:(p.totalScore||0)}" data-count-suffix="${isSK?' ⭐':isSB?' pts':isHB?' 💥':isSM?' 🚩 · '+(p.cr||0)+' 💎':isLD?' 🎲':isBattle?' cards':chipGame?'c':''}">${isSK?((p.sk&&p.sk.pts)||0)+' ⭐':isSB?(p.stbScore||0)+' pts':isHB?(p.strikes||0)+' 💥':isSM?(p.order||[]).length+' 🚩 · '+(p.cr||0)+' 💎':isLD?(p.dice?.length||0)+' 🎲':isBattle?(p.hand?.length||0)+' cards':chipGame?p.chips+'c':p.totalScore||0}</span></div>`).join('');
   const ms=G.matchStats;
   const ahr=ahIs(G.isOnline?G.srv?.gameId:G.selGame)?ahResultStats():null;
   const ahPool=(G.isOnline?G.srv?.gameId:G.selGame)==='pool',ahPong=(G.isOnline?G.srv?.gameId:G.selGame)==='pong',ahInv=(G.isOnline?G.srv?.gameId:G.selGame)==='invaders';

@@ -15,7 +15,7 @@ let seed=7;const rand=(a=0,b=1)=>{seed=(seed*16807)%2147483647;return a+(b-a)*se
    Colours 0..3 clockwise: green, yellow, blue, red. */
 const LAST_TRACK=51,LAST=56;
 // as in the board game, everyone starts with one figure on their start field and three waiting on the plate
-function rlNew(colors,powers){return{colors,powers:!!powers,sh:[0,1,2,3].map(()=>[0,0,0,0]),p:[0,1,2,3].map(()=>[0,-1,-1,-1]),turn:0,die:0,phase:'roll',tries:0,winner:null};}
+function rlNew(colors,powers){return{colors,powers:!!powers,cap:[0,0,0,0],rev:[0,0,0,0],last:[-1,-1,-1,-1],sh:[0,1,2,3].map(()=>[0,0,0,0]),p:[0,1,2,3].map(()=>[0,-1,-1,-1]),turn:0,die:0,phase:'roll',tries:0,winner:null};}
 const rlColor=g=>g.colors[g.turn];
 const rlField=(c,rel)=>rel>=0&&rel<=LAST_TRACK?(c*13+rel+51)%52:-1;   // the start field is the one just before the old start: index 51, 12, 25, 38 of the loop
 // the figures the roll `n` may move; a six must bring a figure out when one can come
@@ -48,7 +48,7 @@ function rlPower(g,c,i,w){
     const f=rlField(c,0);if(rlShielded(g,c,f))return null;
     const pw={w,kind:'summon',c,i:k,hit:null};
     g.colors.forEach(o=>{if(o!==c)g.p[o].forEach((r,q)=>{if(rlField(o,r)===f){pw.hit={c:o,i:q,from:r};g.p[o][q]=-1;if(g.sh[o])g.sh[o][q]=0;}});});
-    g.p[c][k]=0;return pw;
+    g.p[c][k]=0;if(pw.hit)pw.revenge=rlSentHome(g,c,pw.hit);return pw;
   }
   // Plunder
   let best=null;
@@ -58,8 +58,12 @@ function rlPower(g,c,i,w){
   let to=best.r-6;while(to>=0&&occupied(best.o,to))to--;
   if(to<0)to=-1;
   g.p[best.o][best.q]=to;
-  return{w,kind:'plunder',c:best.o,i:best.q,from:best.r,to};
+  const pl={w,kind:'plunder',c:best.o,i:best.q,from:best.r,to};
+  if(to<0)pl.revenge=rlSentHome(g,c,{c:best.o});
+  return pl;
 }
+// a figure is sent home: count it for the attacker, and remember who did it (the victim may take revenge)
+function rlSentHome(g,c,hit){if(!g.cap)return false;g.cap[c]++;const rv=g.last[c]===hit.c;if(rv)g.rev[c]++;g.last[hit.c]=c;return rv;}
 function rlNext(g){g.turn=(g.turn+1)%g.colors.length;g.phase='roll';g.tries=0;if(g.sh)g.sh[g.colors[g.turn]]=[0,0,0,0];}
 // returns what happens: 'choose', 'again' (same player rolls once more) or 'pass'
 function rlRoll(g,n){
@@ -78,7 +82,7 @@ function rlMove(g,i){
   const f=rlField(c,m.to);
   if(f>=0)g.colors.forEach(o=>{if(o!==c)g.p[o].forEach((r,k)=>{if(rlField(o,r)===f){res.hit={c:o,i:k,from:r};g.p[o][k]=-1;}});});
   g.p[c][i]=m.to;
-  if(res.hit&&g.sh&&g.sh[res.hit.c])g.sh[res.hit.c][res.hit.i]=0;
+  if(res.hit){if(g.sh&&g.sh[res.hit.c])g.sh[res.hit.c][res.hit.i]=0;res.revenge=rlSentHome(g,c,res.hit);}
   if(g.p[c].every(r=>r>LAST_TRACK)){g.winner=c;g.phase='over';res.win=true;}
   else{
     if(g.powers&&f>=0&&rlStarWorld(f)>=0)res.power=rlPower(g,c,i,rlStarWorld(f));
@@ -164,6 +168,9 @@ const CSS=`
 .rls .fld{position:absolute;border-radius:50%;pointer-events:none;z-index:1;mix-blend-mode:screen;background:radial-gradient(circle,#fff 0%,var(--c2,#fff) 22%,var(--c,#fff) 58%,transparent 78%);box-shadow:0 0 90px 34px var(--c,#fff),0 0 26px 8px var(--c2,#fff)}
 .rls .pawn{pointer-events:auto;cursor:pointer}
 .rls .pawn::before{content:"";position:absolute;left:-40%;right:-40%;top:-10%;bottom:-5%}
+.rls-ring{position:absolute;width:40px;height:40px;margin:-20px;border-radius:50%;border:8px solid var(--c);box-shadow:0 0 40px var(--c),inset 0 0 30px var(--c);pointer-events:none;z-index:3;animation:rlsring .9s ease-out forwards}
+@keyframes rlsring{from{transform:scale(.3);opacity:1}to{transform:scale(9);opacity:0}}
+.rls-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.6),rgba(255,255,255,0) 70%);opacity:0;pointer-events:none;z-index:3}
 .rls .pawn.thorns img{filter:drop-shadow(0 0 10px #6dff9c) drop-shadow(0 0 24px #1f9a52)}
 .rls .shadow{position:absolute;width:84px;height:34px;margin:-17px 0 0 -42px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.55),rgba(0,0,0,0) 70%);pointer-events:none}
 .rls .target{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:7px solid #fff;box-shadow:0 0 24px currentColor,inset 0 0 24px currentColor;animation:rlspulse 1s ease-in-out infinite;pointer-events:none}
@@ -185,7 +192,7 @@ const CSS=`
 .rls-view{position:absolute;right:10px;top:10px;z-index:6;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid rgba(212,168,67,.6);background:rgba(8,16,20,.82);color:#e6c36a;font:700 .8rem system-ui,sans-serif;cursor:pointer}
 `;
 const st={root:null,ready:null,img:null,pieces:[[],[],[],[]],all:[],FLD:new Map(),tweens:[],parts:[],busy:false,
-  follow:true,heading:0,focus:null,snd:true,fast:false,g:null,onPick:null,choices:[],timeScale:1,shakeT:0,tilt:14,cx:900,cy:900,f:.3,
+  follow:true,heading:0,bump:0,focus:null,snd:true,fast:false,g:null,onPick:null,choices:[],timeScale:1,shakeT:0,tilt:14,cx:900,cy:900,f:.3,
   tgt:{fx:900,fy:900,f:.3,tilt:14,rot:0,persp:2600,sy:0},cur:{fx:900,fy:900,f:.3,tilt:14,rot:0,persp:2600,sy:0},last:0,ac:null,game:0};
 const $q=(sel)=>st.root.querySelector(sel);
 function mk(cls,w,h){const d=document.createElement('div');d.className=cls;if(w)d.style.width=w+'px';if(h)d.style.height=h+'px';st.board.appendChild(d);return d;}
@@ -230,7 +237,8 @@ function camFrame(){
   const k=.08,c=st.cur,t=st.tgt;
   for(const a of['fx','fy','f','tilt','persp','sy'])c[a]+=(t[a]-c[a])*k;
   const d=((t.rot-c.rot+540)%360)-180;c.rot+=d*k*1.1;
-  st.cam.style.transform=`translateY(${c.sy.toFixed(1)}px) scale(${c.f}) rotateX(${c.tilt}deg) rotateZ(${c.rot}deg) translate(${-(c.fx-900)}px,${-(c.fy-900)}px)`;
+  st.bump=Math.max(0,st.bump-.025);
+  st.cam.style.transform=`translateY(${c.sy.toFixed(1)}px) scale(${(c.f*(1+st.bump*.12)).toFixed(4)}) rotateX(${c.tilt}deg) rotateZ(${c.rot}deg) translate(${-(c.fx-900)}px,${-(c.fy-900)}px)`;
   st.stageEl.style.perspective=c.persp.toFixed(0)+'px';
   st.board.style.setProperty('--t',c.tilt.toFixed(2));st.board.style.setProperty('--r',c.rot.toFixed(2));
   if(st.follow&&st.focus)aim('follow',st.focus);
@@ -288,9 +296,16 @@ async function hop(h,rel,high=60,dur=.3){
   h.rel=rel;h.lift=0;h.moving=false;lightAt(h.x,h.y,h.color,1);tone(300+rel*9,.1);burst(h.x,h.y,5,['#e8dcb0'],.4,6);
   await tween(.12,k=>{h.el.style.transform=`rotateZ(calc(var(--r,0) * -1deg)) rotateX(calc(var(--t) * -1deg)) scaleY(${1-Math.sin(k*Math.PI)*.12}) scaleX(${1+Math.sin(k*Math.PI)*.1})`;});h.el.style.transform='';
 }
-async function knockOff(h){
+// a figure is sent home: a shockwave in the attacker's colour, a flash, a punch of the camera, then the flight home
+function impact(x,y,col,big){
+  const ring=document.createElement('div');ring.className='rls-ring';ring.style.left=x+'px';ring.style.top=y+'px';ring.style.setProperty('--c',col);st.board.appendChild(ring);setTimeout(()=>ring.remove(),1000);
+  const fl=$q('.rls-flash');if(fl&&fl.animate&&!st.fast)fl.animate([{opacity:big?.85:.55},{opacity:0}],{duration:520,easing:'ease-out'});
+  st.bump=big?1:.6;
+}
+async function knockOff(h,by,rev){
   const start=[h.x,h.y],home=yardPad(h.color,h.k),dir=[start[0]-900,start[1]-900],len=Math.hypot(...dir)||1;
-  st.timeScale=.4;st.shakeT=.7;shout('Knocked off!',WORLD[h.color].css);tone(120,.9,'sawtooth',.26,40);burst(h.x,h.y,40,['#ffd36b','#fff','#ff9a3a'],1.4,60);
+  const acol=WORLD[by!=null?by:h.color].css;impact(h.x,h.y,acol,!!rev);
+  st.timeScale=.4;st.shakeT=rev?1:.7;shout(rev?'Revenge!':'Sent home!',rev?'#ffb347':acol);tone(120,.9,'sawtooth',.26,40);burst(h.x,h.y,40,['#ffd36b','#fff','#ff9a3a'],1.4,60);
   h.moving=true;
   await tween(1,k=>{h.x=start[0]+dir[0]/len*k*620;h.y=start[1]+dir[1]/len*k*620;h.lift=Math.sin(k*Math.PI*.9)*360;h.el.firstElementChild.style.transform=`rotate(${k*900}deg)`;});
   st.timeScale=1;h.el.firstElementChild.style.transform='';tone(300,.7,'sine',.16,900);
@@ -300,8 +315,8 @@ async function knockOff(h){
 }
 /* the powers of the worlds */
 const PW_NAME=['Thorns','Starlight','Summon','Plunder'];
-async function throwBack(v,to){
-  if(to<0){await knockOff(v);return;}
+async function throwBack(v,to,by,rev){
+  if(to<0){await knockOff(v,by,rev);return;}
   const a=[v.x,v.y],b=posOf(v,to);v.moving=true;st.shakeT=.45;tone(140,.5,'sawtooth',.2,60);burst(v.x,v.y,26,['#ffb35a','#fff'],1.1,50);
   await tween(1,k=>{v.x=a[0]+(b[0]-a[0])*k;v.y=a[1]+(b[1]-a[1])*k;v.lift=Math.sin(k*Math.PI)*320;v.el.firstElementChild.style.transform=`rotate(${k*540}deg)`;});
   v.el.firstElementChild.style.transform='';v.rel=to;v.lift=0;v.moving=false;lightAt(v.x,v.y,v.color,1);burst(v.x,v.y,16,['#fff','#ffd9a0'],.6,10);tone(220,.3,'sine',.2);
@@ -312,8 +327,8 @@ async function power(r,h){
   [392,523,659,784].forEach((f,k)=>setTimeout(()=>tone(f+p.w*30,.22),k*90));
   await wait(.55);
   if(p.kind==='thorns'){h.el.classList.add('thorns');}
-  else if(p.kind==='summon'){const f=st.pieces[p.c][p.i];await hop(f,0,150,.7);if(p.hit)await knockOff(st.pieces[p.hit.c][p.hit.i]);}
-  else if(p.kind==='plunder'){await throwBack(st.pieces[p.c][p.i],p.to);}
+  else if(p.kind==='summon'){const f=st.pieces[p.c][p.i];await hop(f,0,150,.7);if(p.hit)await knockOff(st.pieces[p.hit.c][p.hit.i],p.c,p.revenge);}
+  else if(p.kind==='plunder'){await throwBack(st.pieces[p.c][p.i],p.to,r.c,p.revenge);}
 }
 // a shield glows on a figure until its owner's next turn
 function shields(g){st.all.forEach(h=>{h.el.classList.toggle('thorns',!!(g&&g.sh&&g.sh[h.color]&&g.sh[h.color][h.k]));});}
@@ -331,7 +346,7 @@ async function move(r){
     await hop(h,rel,blocked||(r.hit&&rel===r.to)?120:55,blocked?.4:.28);
   }
   if(game!==st.game)return;
-  if(r.hit)await knockOff(st.pieces[r.hit.c][r.hit.i]);
+  if(r.hit)await knockOff(st.pieces[r.hit.c][r.hit.i],r.c,r.revenge);
   else if(r.to>LAST_TRACK&&r.from<=LAST_TRACK){shout('Safe home!',WORLD[r.c].css);burst(h.x,h.y,36,['#ffd75e','#fff','#8df0b4'],1.2,70);[523,659,784].forEach((f,k)=>setTimeout(()=>tone(f,.25),k*110));}
   if(game!==st.game)return;
   setRel(h,r.to);
@@ -366,7 +381,7 @@ function setFollow(on){st.follow=!!on;const b=$q('.rls-view');if(b){b.textConten
 function build(){
   const st0=document.createElement('style');st0.textContent=CSS;document.head.appendChild(st0);
   const root=document.createElement('div');root.className='rls';
-  root.innerHTML='<div class="rls-stage"><div class="rls-cam"><div class="rls-board" style="--t:14"><canvas class="rls-floor" width="1800" height="1800"></canvas></div></div></div><canvas class="rls-fx"></canvas><div class="rls-die"><div class="rls-dsc"><i class="rls-dsh"></i><div class="rls-cube"></div></div></div><div class="rls-shout"></div><button class="rls-view" type="button" aria-pressed="true">🎥 Chase view: on</button>';
+  root.innerHTML='<div class="rls-stage"><div class="rls-cam"><div class="rls-board" style="--t:14"><canvas class="rls-floor" width="1800" height="1800"></canvas></div></div></div><canvas class="rls-fx"></canvas><div class="rls-die"><div class="rls-dsc"><i class="rls-dsh"></i><div class="rls-cube"></div></div></div><div class="rls-flash"></div><div class="rls-shout"></div><button class="rls-view" type="button" aria-pressed="true">🎥 Chase view: on</button>';
   st.root=root;st.stageEl=root.querySelector('.rls-stage');st.cam=root.querySelector('.rls-cam');st.board=root.querySelector('.rls-board');st.fx=root.querySelector('.rls-fx');
   const cube=root.querySelector('.rls-cube');
   for(let v=1;v<=6;v++){const f=document.createElement('div');f.className='f f'+v;f.innerHTML=DIE_POS[v].map(([r,k])=>`<span class="pip" style="grid-row:${r};grid-column:${k}"></span>`).join('');cube.appendChild(f);}
