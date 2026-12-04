@@ -10223,6 +10223,22 @@ async function runPresentation(A,W,frame){
       check('sixty computer games for 2, 3 and 4 players all end with a winner',ended===60,'ended '+ended);
       check('two devices applying the same announced dice and choices end in the same position',same===30,'same '+same);
       check('two players sit opposite each other',R&&JSON.stringify(R.colors(2))==='[0,2]');
+      if(R){
+        const gN=R.new([0,1,2,3]);
+        check('as in the board game everyone starts with one figure on the start field and three waiting',gN.p.every(a=>a[0]===0&&a.slice(1).every(r=>r===-1)));
+        const g1=R.new([0,1]);R.roll(g1,3);
+        check('a figure on the start field must make room while others wait: only it may move',R.moves(g1,3).length===1&&R.moves(g1,3)[0].from===0);
+        const g2=R.new([0,1]);g2.p[0]=[0,10,-1,-1];R.roll(g2,3);
+        check('...even when another figure on the track could move',R.moves(g2,3).length===1&&R.moves(g2,3)[0].from===0);
+        const g3=R.new([0,1]);g3.p[0]=[0,10,20,30];R.roll(g3,3);
+        check('with nobody waiting on the plate every figure may move',R.moves(g3,3).length===4);
+        const g4=R.new([0,1]);R.roll(g4,6);
+        check('a six with your own figure on the start field moves that one first',R.moves(g4,6).length===1&&R.moves(g4,6)[0].from===0&&R.moves(g4,6)[0].to===6);
+        const g5=R.new([0,1]);g5.p[0]=[3,-1,-1,-1];R.roll(g5,6);
+        check('a six brings the next figure out when the start field is free',R.moves(g5,6).some(m=>m.from===-1&&m.to===0)&&R.moves(g5,6).length===1);
+        const g6=R.new([0,1,2,3]);g6.p[0]=[51,-1,-1,-1];
+        check('the loop has 52 fields: the last one (51) is the field before the home lane',R.field(0,0)===51&&R.field(0,51)===50&&R.LAST_TRACK===51);
+      }
     });
   }
 
@@ -10240,7 +10256,7 @@ async function runPresentation(A,W,frame){
       update:row=>({eq:()=>({eq:()=>({select:()=>{DB=clone(row.state);return Promise.resolve({data:[{id:'T'}],error:null});}})})})})};
     const R=W.RLS.rules;
     const P=(id,n,i,c)=>({id,name:n,avatar:A.AVATARS[i],hand:[],totalScore:0,roundsWon:0,chips:900,c4Result:null,rlColor:c});
-    const room=(first,n)=>{const ps=[P('a','Anna',0,0),P('b','Ben',1,1),P('c','Cleo',2,2)].slice(0,n||3);const g=R.new(R.colors(ps.length));g.turn=first;g.moves=0;g.fx=null;return{phase:'game',gameId:'realms',host:'a',players:ps,curIdx:first,rl:g,winner:null,winnerName:null,winnerAv:null,round:1,_ts:Date.now()-5000};};
+    const room=(first,n)=>{const ps=[P('a','Anna',0,0),P('b','Ben',1,1),P('c','Cleo',2,2)].slice(0,n||3);const g=R.new(R.colors(ps.length));g.p=g.p.map(()=>[-1,-1,-1,-1]);g.turn=first;g.moves=0;g.fx=null;return{phase:'game',gameId:'realms',host:'a',players:ps,curIdx:first,rl:g,winner:null,winnerName:null,winnerAv:null,round:1,_ts:Date.now()-5000};};
     const die=n=>W.eval('rnd=(a,b)=>'+n);
     const seen={};
     try{
@@ -10253,7 +10269,7 @@ async function runPresentation(A,W,frame){
       die(4);G.myPid='a';DB=room(0);DB.rl.p[0]=[5,10,-1,-1];G.srv=clone(DB);await oRlRoll();seen.choose=clone(DB);
       G.srv=clone(DB);await oRlMove(1);seen.picked=clone(DB);
       // a win: the last figure steps into the home lane
-      die(2);DB=room(0);DB.rl.p[0]=[55,54,53,49];G.srv=clone(DB);await oRlRoll();seen.win=clone(DB);
+      die(2);DB=room(0);DB.rl.p[0]=[56,55,54,50];G.srv=clone(DB);await oRlRoll();seen.win=clone(DB);
       // an away player: the die is thrown and the figure chosen
       die(6);DB=room(2);G.myPid='a';G.srv=clone(DB);await oRlAuto();seen.auto=clone(DB);
       // the table, seen from the device that is not on turn and from the one that is

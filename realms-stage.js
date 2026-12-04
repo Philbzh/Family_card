@@ -9,12 +9,15 @@ const A='assets/realms/';
 let seed=7;const rand=(a=0,b=1)=>{seed=(seed*16807)%2147483647;return a+(b-a)*seed/2147483647;};
 
 /* ═══ the rules, pure ═══
-   A figure's place is counted from its own start: -1 at home, 0..50 on the track, 51..55 in its home lane.
+   Rules as in Mensch ärgere dich nicht (Schmidt Spiele): everyone starts with one figure on the start field, a six brings the next one out and rolls again,
+   a figure on the start field must make room while others wait, landing exactly on a rival sends it home, three tries when nothing is on the track.
+   A figure's place is counted from its own start field (the outermost cell of its arm): -1 at home, 0..51 on the track (all 52 fields), 52..56 in its home lane.
    Colours 0..3 clockwise: green, yellow, blue, red. */
-const LAST_TRACK=50,LAST=55;
-function rlNew(colors){return{colors,p:[0,1,2,3].map(()=>[-1,-1,-1,-1]),turn:0,die:0,phase:'roll',tries:0,winner:null};}
+const LAST_TRACK=51,LAST=56;
+// as in the board game, everyone starts with one figure on their start field and three waiting on the plate
+function rlNew(colors){return{colors,p:[0,1,2,3].map(()=>[0,-1,-1,-1]),turn:0,die:0,phase:'roll',tries:0,winner:null};}
 const rlColor=g=>g.colors[g.turn];
-const rlField=(c,rel)=>rel>=0&&rel<=LAST_TRACK?(c*13+rel)%52:-1;
+const rlField=(c,rel)=>rel>=0&&rel<=LAST_TRACK?(c*13+rel+51)%52:-1;   // the start field is the one just before the old start: index 51, 12, 25, 38 of the loop
 // the figures the roll `n` may move; a six must bring a figure out when one can come
 function rlMoves(g,n){
   const c=rlColor(g),mine=g.p[c],out=[];
@@ -23,6 +26,8 @@ function rlMoves(g,n){
     if(to<0||to>LAST||mine.includes(to))return;
     out.push({i,from:rel,to});
   });
+  // a figure on the start field must leave it as soon as it can while others still wait on the plate (the rules of Mensch ärgere dich nicht)
+  if(mine.includes(-1)){const clear=out.find(m=>m.from===0);if(clear)return[clear];}
   const leave=out.filter(m=>m.from<0);
   return leave.length?[leave[0]]:out;
 }
@@ -106,7 +111,7 @@ function drawBoard(cv,img){
     ring(rad,5,'#d7a845');ring(rad-9,2,'rgba(255,236,170,.28)');
     if(star){g.fillStyle='rgba(232,200,114,.85)';g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?8:19;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}g.closePath();g.fill();}
   };
-  TRACK.forEach((c,i)=>disc(c[0],c[1],i%13===0?COL[i/13]:null,i%13===8));
+  TRACK.forEach((c,i)=>disc(c[0],c[1],i%13===12?COL[((i+1)/13)%4]:null,i%13===7));
   for(let k=1;k<=5;k++)for(let w=0;w<4;w++){const c=LANEC[w](k);disc(c[0],c[1],COL[w]);}
   YC.forEach((y,i)=>{const [x,yy]=y,c=COL[i];
     [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([dx,dy])=>{const px=x+dx*PADO,py=yy+dy*PADO;g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.arc(px,py,S*.4,0,7);g.fill();g.strokeStyle=rgb(c,1,1.1);g.lineWidth=6;g.beginPath();g.arc(px,py,S*.34,0,7);g.stroke();g.fillStyle=rgb(c,.28,.7);g.beginPath();g.arc(px,py,S*.3,0,7);g.fill();});
