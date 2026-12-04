@@ -10259,6 +10259,15 @@ async function runPresentation(A,W,frame){
       // the table, seen from the device that is not on turn and from the one that is
       die(1);DB=room(1);G.myPid='a';G.srv=clone(DB);seen.waitHtml=F('rRealmsTable')();
       G.myPid='b';G.srv=clone(DB);seen.myHtml=F('rRealmsTable')();
+      // computer seats: the host adds them in the lobby and plays them
+      die(6);DB={phase:'lobby',gameId:'realms',host:'a',players:[{id:'a',name:'Anna',avatar:A.AVATARS[0]}],_ts:Date.now()-5000};G.myPid='a';G.isHost=true;G.srv=clone(DB);
+      await F('oRlAddBot')();seen.bot1=clone(DB);
+      for(let i=0;i<4;i++){G.srv=clone(DB);await F('oRlAddBot')();}
+      seen.bot4=clone(DB);seen.lobbyHtml=F('rLobby')();
+      G.srv=clone(DB);await F('oRlDelBot')(seen.bot4.players[1].id);seen.botDel=clone(DB);
+      DB=room(1);DB.players[1].bot=true;G.myPid='a';G.srv=clone(DB);die(6);await F('oRlBotStep')();seen.botRoll=clone(DB);
+      DB=room(1);DB.players[1].bot=true;DB.rl.p[1]=[5,10,-1,-1];G.srv=clone(DB);die(4);await F('oRlBotStep')();seen.botChoose=clone(DB);G.srv=clone(DB);await F('oRlBotStep')();seen.botPick=clone(DB);
+      DB=room(1);DB.players[1].bot=true;G.myPid='a';G.srv=clone(DB);seen.botHtml=F('rRealmsTable')();
       // the host starts it from the lobby
       const lobby={phase:'lobby',gameId:'realms',host:'a',players:[P('a','Anna',0),P('b','Ben',1),P('c','Cleo',2)].map(x=>({id:x.id,name:x.name,avatar:x.avatar})),_ts:Date.now()-5000};
       G.myPid='a';G.srv=clone(lobby);oStartGame(clone(lobby));seen.started=clone(G.srv);
@@ -10280,6 +10289,12 @@ async function runPresentation(A,W,frame){
       check('an away player has the die thrown and the figure chosen for them, and the room says so',seen.auto.rl.moves>=1&&/skipped/.test(seen.auto.lastAct)&&seen.auto.rl.p[2][0]===0);
       check('starting from the lobby makes a three-colour game with everyone on their own colour',seen.started.gameId==='realms'&&seen.started.rl.colors.join()==='0,1,2'&&seen.started.players.map(p=>p.rlColor).join()==='0,1,2'&&seen.started.curIdx===seen.started.rl.turn&&seen.started.rl.moves===0);
       const wait=new DOMParser().parseFromString(seen.waitHtml,'text/html'),mine=new DOMParser().parseFromString(seen.myHtml,'text/html');
+      check('the host adds a computer player in the lobby; the board seats four',seen.bot1.players.length===2&&seen.bot1.players[1].bot===true&&/Computer 1/.test(seen.bot1.players[1].name)&&seen.bot4.players.length===4);
+      check('the lobby offers the host a way to add and remove computer players',/rl-addbot/.test(seen.lobbyHtml)&&/rl-delbot/.test(seen.lobbyHtml));
+      check('a computer player can be removed again',seen.botDel.players.length===3&&seen.botDel.players.every(p=>p.id!==seen.bot4.players[1].id));
+      check('the host rolls for the computer seat on turn, and the room records it like any other roll',seen.botRoll.rl.moves===1&&seen.botRoll.rl.fx.roll.n===6&&seen.botRoll.rl.p[1][0]===0);
+      check('with a choice the computer first rolls, then picks a figure in a second step',seen.botChoose.rl.phase==='move'&&seen.botChoose.rl.fx.move===null&&seen.botPick.rl.moves===seen.botChoose.rl.moves+1&&!!seen.botPick.rl.fx.move);
+      check('on a computer’s turn nobody gets a Roll button',!/data-a="rlroll"/.test(seen.botHtml)&&/is playing/.test(seen.botHtml));
       check('a player who is not on turn gets no Roll button, just who they are waiting for',wait.querySelectorAll('[data-a="rlroll"]').length===0&&/Watching/.test(wait.querySelector('.poker-actions').textContent));
       check('the player on turn gets the Roll button and the painted board',mine.querySelectorAll('[data-a="rlroll"]').length===1&&mine.querySelectorAll('#rl-stage').length===1);
     });

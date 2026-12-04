@@ -6553,7 +6553,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=490;
+const APP_BUILD=491;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -35941,7 +35941,7 @@ async function oRematch(){
   try{
     const rs=await dbRead(G.roomId);if(!rs||!rs.players||rs.players.length<2)return;
     const clean={arSeries:(G.arSeries&&!G.arSeries.over&&ahIs(rs.gameId))?G.arSeries:null,phase:'lobby',gameId:rs.gameId,host:rs.host,hr:rs.hr,bjBetAmount:rs.bjBetAmount,bigBlind:rs.bigBlind,smallBlind:rs.smallBlind,
-      players:rs.players.map(p=>({id:p.id,name:p.name,avatar:p.avatar})),_ts:Date.now()};
+      players:rs.players.map(p=>({id:p.id,name:p.name,avatar:p.avatar,...(p.bot?{bot:true}:{})})),_ts:Date.now()};
     _rematchStamp=Date.now();setTimeout(()=>{_rematchStamp=0;},4000);
     oStartGame(clean);
   } finally { _onlineBusy=false; }
@@ -36006,6 +36006,7 @@ function rLobby(){
       ${game.id==='bingo'&&G.isHost?bgOptionsHTML():''}
       ${game.id==='fourrow'&&G.isHost?c4OptionsHTML():''}
       ${game.id==='chainreaction'&&G.isHost?crOptionsHTML():''}
+      ${game.id==='realms'&&G.isHost?rlBotsHTML(players):''}
       ${game.id==='wordspin'&&G.isHost?wsOptionsHTML():''}${game.id==='tablemind'&&G.isHost?tmOptionsHTML():''}${game.id==='tablemind'?tmHcapSelfHTML():''}
       ${game.id==='blackwater'&&G.isHost?bwOptionsHTML():''}
       ${game.id==='mayhem'&&G.isHost?mhOptionsHTML():''}
@@ -36820,12 +36821,72 @@ function rlAfterRender(){
     const sig=JSON.stringify(g.p);
     if(!G.rlPending&&!RLS.busy&&G.rlSig!==sig){RLS.sync(g);G.rlSig=sig;}
     if(!G.rlPending&&!RLS.busy&&g.phase==='move'&&g.winner==null&&isMyTurn())RLS.choose(rlRules().color(g),rlRules().moves(g,g.die),i=>rlPick(i));
+    rlBotTick(g);
     return;
   }
   if(RLS.shown!==g){
     RLS.sync(g);
     if(g.phase==='move'&&g.winner==null&&!isBotPlayer(G.lp[g.turn]))RLS.choose(rlRules().color(g),rlRules().moves(g,g.die),i=>rlPick(i));
   }
+}
+/* ── Hidden Realms: computer seats in an online room ──
+   The host adds them in the lobby (they are players with bot:true and no device). The host's device plays them: a roll, then
+   (when there is a choice) a move, each written to the room like a person's, so everybody sees the same show. */
+function rlBotsHTML(players){
+  const bots=players.filter(p=>p.bot);
+  return`<div class="panel"><div class="panel-lbl">Computer players</div>
+    ${bots.map(b=>`<div style="display:flex;align-items:center;gap:.6rem;padding:.25rem 0">${avHTML(b.avatar)}<span style="flex:1">${esc(b.name)}</span><button class="btn btn-ghost btn-sm" data-a="rl-delbot" data-id="${esc(b.id)}" aria-label="Remove ${esc(b.name)}">✕</button></div>`).join('')}
+    <button class="btn btn-ghost btn-full" data-a="rl-addbot"${players.length>=4?' disabled':''}>🤖 Add a computer player</button>
+    <p style="font-size:.78rem;color:var(--paper3);margin:.4rem 0 0">The board seats four. Computer players are played from this device.</p></div>`;
+}
+async function oRlAddBot(){
+  if(!G.isOnline||!G.isHost||_onlineBusy)return;
+  _onlineBusy=true;
+  try{
+    const rs=await dbRead(G.roomId);if(!rs||rs.phase!=='lobby'||rs.gameId!=='realms')return;
+    if((rs.players||[]).length>=4){toast('The board seats four.');return;}
+    const n=rs.players.filter(p=>p.bot).length+1;
+    rs.players.push({id:'bot-'+Date.now().toString(36)+n,name:'Computer '+n,avatar:AVATARS[(n*5+3)%AVATARS.length],bot:true});
+    rs._ts=Date.now();onSrv(rs);await dbWrite(G.roomId,rs);
+  }finally{_onlineBusy=false;}
+}
+async function oRlDelBot(id){
+  if(!G.isOnline||!G.isHost||_onlineBusy)return;
+  _onlineBusy=true;
+  try{
+    const rs=await dbRead(G.roomId);if(!rs||rs.phase!=='lobby'||rs.gameId!=='realms')return;
+    rs.players=rs.players.filter(p=>!(p.bot&&p.id===id));
+    rs._ts=Date.now();onSrv(rs);await dbWrite(G.roomId,rs);
+  }finally{_onlineBusy=false;}
+}
+// one step for the computer seat that is on turn (host only): the roll, or the choice after it
+async function oRlBotStep(){
+  if(_onlineBusy)return;
+  _onlineBusy=true;
+  try{
+    const state=await dbRead(G.roomId);if(!state||!state.rl||state.winner)return;
+    const g=state.rl,pl=state.players[g.turn];if(!pl||!pl.bot)return;
+    if(g.phase==='roll'){if(!rlApplyRoll(state,rnd(1,6)))return;}
+    else if(g.phase==='move'){if(!rlApplyMove(state,rlRules().bot(g)))return;}
+    else return;
+    state._ts=Date.now();onSrv(state);
+    await dbWrite(G.roomId,state);
+  }finally{_onlineBusy=false;}
+}
+function rlBotTick(g){
+  if(!G.isOnline||!G.isHost||!g||g.winner!=null||!G.srv||!G.srv.players)return;
+  const pl=G.srv.players[g.turn];
+  if(!pl||!pl.bot||G.rlPending||RLS.busy)return;
+  const sig=g.moves+'|'+g.phase+'|'+g.turn;
+  if(G.rlBotSig===sig)return;
+  G.rlBotSig=sig;
+  setTimeout(async()=>{
+    const cur=G.srv&&G.srv.rl;
+    if(!G.isOnline||!cur||cur.moves+'|'+cur.phase+'|'+cur.turn!==sig||G.srv.gameId!=='realms')return;
+    await oRlBotStep();
+    // if nothing came of it (a busy moment), let the next redraw try again
+    setTimeout(()=>{const c2=G.srv&&G.srv.rl;if(c2&&c2.moves+'|'+c2.phase+'|'+c2.turn===sig){G.rlBotSig=null;if(G.scr==='table')render();}},2500);
+  },900);
 }
 /* ── Hidden Realms: online ──
    The room holds the rules state (state.rl) plus what just happened (state.rl.fx: the roll and/or the move). Everybody replays it, one
@@ -36904,7 +36965,7 @@ function rRealmsTable(){
   const g=online?state?.rl:G.rl;
   const p=curPlayer();
   const mine=isMyTurn();
-  const botTurn=!online&&isBotPlayer(p);
+  const botTurn=!!(p&&(online?p.bot:isBotPlayer(p)));
   const phase=g?g.phase:'roll';
   const standings=players.map(pl=>{const c=pl.rlColor;const col=c!=null?RLS.worlds[c].css:'#ccc';return`<span class="y-standing-pill${pl===p?' active':''}" style="border-color:${col}55"><i class="rl-dot" style="background:${col}"></i>${avHTML(pl.avatar)}${esc(pl.name)}: ${rlHome(g,c)}/4 home</span>`;}).join('');
   const busy=!!G.rlBusy||!!G.rlPending||(typeof RLS!=='undefined'&&RLS.busy);
@@ -39014,6 +39075,8 @@ document.addEventListener('click',e=>{
   else if(a==='es-morse'){esMorsePlay(t.getAttribute('data-m'));}
   else if(a==='es-pend'){esPendPress(Date.now());}
   else if(a==='es-fuse'){esFuse();}
+  else if(a==='rl-addbot'){oRlAddBot();}
+  else if(a==='rl-delbot'){oRlDelBot(t.getAttribute('data-id'));}
   else if(a==='rlroll'){G.isOnline?oRlRoll():rlRollLocal();}
   else if(a==='pigroll'){G.isOnline?oPigRoll():pigRoll();}
   else if(a==='pigbank'){G.isOnline?oPigBank():pigBank();}
