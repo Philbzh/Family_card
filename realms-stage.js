@@ -9,13 +9,13 @@ const A='assets/realms/';
 let seed=7;const rand=(a=0,b=1)=>{seed=(seed*16807)%2147483647;return a+(b-a)*seed/2147483647;};
 
 /* ═══ the rules, pure ═══
-   Rules as in Mensch ärgere dich nicht (Schmidt Spiele): everyone starts with one figure on the start field, a six brings the next one out and rolls again,
+   Rules as in Mensch ärgere dich nicht: all four figures wait on the plate, a six brings one out and rolls again,
    a figure on the start field must make room while others wait, landing exactly on a rival sends it home, three tries when nothing is on the track.
    A figure's place is counted from its own start field (the outermost cell of its arm): -1 at home, 0..51 on the track (all 52 fields), 52..56 in its home lane.
    Colours 0..3 clockwise: green, yellow, blue, red. */
 const LAST_TRACK=51,LAST=56;
-// as in the board game, everyone starts with one figure on their start field and three waiting on the plate
-function rlNew(colors,powers){return{colors,powers:!!powers,cap:[0,0,0,0],rev:[0,0,0,0],last:[-1,-1,-1,-1],sh:[0,1,2,3].map(()=>[0,0,0,0]),p:[0,1,2,3].map(()=>[0,-1,-1,-1]),turn:0,die:0,phase:'roll',tries:0,winner:null};}
+// everyone starts with all four figures on the plate: a six (three tries) brings the first one out
+function rlNew(colors,powers){return{colors,powers:!!powers,cap:[0,0,0,0],rev:[0,0,0,0],last:[-1,-1,-1,-1],sh:[0,1,2,3].map(()=>[0,0,0,0]),p:[0,1,2,3].map(()=>[-1,-1,-1,-1]),turn:0,die:0,phase:'roll',tries:0,winner:null};}
 const rlColor=g=>g.colors[g.turn];
 const rlField=(c,rel)=>rel>=0&&rel<=LAST_TRACK?(c*13+rel+51)%52:-1;   // the start field is the one just before the old start: index 51, 12, 25, 38 of the loop
 // the figures the roll `n` may move; a six must bring a figure out when one can come
@@ -203,7 +203,8 @@ function tone(f,d,type='triangle',v=.14,to){
   if(!st.snd)return;
   try{st.ac=st.ac||new (window.AudioContext||window.webkitAudioContext)();st.ac.resume();const t=st.ac.currentTime,o=st.ac.createOscillator(),g=st.ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(st.ac.destination);o.start(t);o.stop(t+d);}catch(e){}
 }
-function shout(t,col){const e=$q('.rls-shout');e.textContent=t;e.style.color=col||'#ffe3a0';e.classList.remove('show');void e.offsetWidth;e.classList.add('show');}
+// the shout is cleared when it has played: a CSS animation starts again whenever the board is put back into a redrawn screen
+function shout(t,col){const e=$q('.rls-shout');clearTimeout(e._t);e.textContent=t;e.style.color=col||'#ffe3a0';e.classList.remove('show');void e.offsetWidth;e.classList.add('show');e._t=setTimeout(()=>{e.classList.remove('show');e.textContent='';},1500);}
 
 /* the fields light up under a figure and leave a fading trail */
 const fieldKey=(x,y)=>{let b=null,d=1e9;for(const k of st.FLD.keys()){const f=st.FLD.get(k),q=Math.hypot(f.x-x,f.y-y);if(q<d){d=q;b=k;}}return b;};

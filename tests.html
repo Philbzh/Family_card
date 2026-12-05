@@ -10208,12 +10208,14 @@ async function runPresentation(A,W,frame){
   /* —— Hidden Realms: a game like the others, with rules that hold —————— */
   {
     const F=n=>W.eval(n),R=W.RLS&&W.RLS.rules;
+    const stageSrc=await (await fetch('realms-stage.js?t='+Date.now(),{cache:'no-store'})).text();
     suite('Hidden Realms is a game in the list and its rules hold',()=>{
       const g=F('GAMES').find(x=>x.id==='realms');
       check('it is in the games list with a cover, 2 to 4 players and rules to show',!!g&&g.minP===2&&g.maxP===4&&!!g.cover&&g.rules.length>=3);
       check('it is a computer game, so a table can add a bot',F('BOT_GAMES').has('realms'));
       check('the home screen and the games page no longer carry a separate door to another page',!F('homeRoomsHTML')().includes('realms.html')&&!F('rGamesCategoryTiles')().includes('realms.html'));
       check('the painted board and the rules are one file the app loads',!!R&&typeof W.RLS.mount==='function');
+      check('the shout over the board is cleared after it has played, so putting the board back into a redrawn screen cannot replay it',stageSrc.includes("e.classList.remove('show');e.textContent='';"));
       let ended=0,same=0;
       if(R){
         for(let t=0;t<60;t++){const g2=R.new(R.colors([2,3,4][t%3]));let n=0;while(g2.winner==null&&n++<6000){if(g2.phase==='roll')R.roll(g2,1+Math.random()*6|0);else R.move(g2,R.bot(g2));}if(g2.winner!=null)ended++;}
@@ -10225,14 +10227,18 @@ async function runPresentation(A,W,frame){
       check('two players sit opposite each other',R&&JSON.stringify(R.colors(2))==='[0,2]');
       if(R){
         const gN=R.new([0,1,2,3]);
-        check('as in the board game everyone starts with one figure on the start field and three waiting',gN.p.every(a=>a[0]===0&&a.slice(1).every(r=>r===-1)));
-        const g1=R.new([0,1]);R.roll(g1,3);
+        check('everyone starts with all four figures waiting on the plate',gN.p.every(a=>a.every(r=>r===-1)));
+        const g0=R.new([0,1]);R.roll(g0,3);
+        check('nothing can move without a six, and three tries are allowed',g0.phase==='roll'&&g0.tries===1&&g0.turn===0);
+        R.roll(g0,2);R.roll(g0,5);
+        check('after three tries without a six the turn passes on',g0.turn===1&&g0.tries===0);
+        const g1=R.new([0,1]);g1.p[0]=[0,-1,-1,-1];R.roll(g1,3);
         check('a figure on the start field must make room while others wait: only it may move',R.moves(g1,3).length===1&&R.moves(g1,3)[0].from===0);
         const g2=R.new([0,1]);g2.p[0]=[0,10,-1,-1];R.roll(g2,3);
         check('...even when another figure on the track could move',R.moves(g2,3).length===1&&R.moves(g2,3)[0].from===0);
         const g3=R.new([0,1]);g3.p[0]=[0,10,20,30];R.roll(g3,3);
         check('with nobody waiting on the plate every figure may move',R.moves(g3,3).length===4);
-        const g4=R.new([0,1]);R.roll(g4,6);
+        const g4=R.new([0,1]);g4.p[0]=[0,-1,-1,-1];R.roll(g4,6);
         check('a six with your own figure on the start field moves that one first',R.moves(g4,6).length===1&&R.moves(g4,6)[0].from===0&&R.moves(g4,6)[0].to===6);
         const g5=R.new([0,1]);g5.p[0]=[3,-1,-1,-1];R.roll(g5,6);
         check('a six brings the next figure out when the start field is free',R.moves(g5,6).some(m=>m.from===-1&&m.to===0)&&R.moves(g5,6).length===1);
@@ -10349,6 +10355,7 @@ async function runPresentation(A,W,frame){
       check('no six and nobody out: another try, still the same player',seen.three.rl.fx.roll.what==='again'&&seen.three.rl.tries===1&&seen.three.curIdx===0);
       check('a device that is not on turn changes nothing',seen.notMine);
       check('two figures that can move: the roll waits for a choice and the room says so',seen.choose.rl.phase==='move'&&seen.choose.rl.fx.move===null&&seen.choose.rl.fx.roll.what==='choose'&&seen.choose.curIdx===0);
+      check('an old event line is not shown again: a plain move leaves no status text behind',seen.picked.lastAct===''&&/rolled 4/.test(seen.choose.lastAct));
       check('the chosen figure moves, the turn passes on and the room records the move',seen.picked.rl.p[0][1]===14&&seen.picked.rl.fx.move.i===1&&seen.picked.curIdx===1&&seen.picked.rl.moves===seen.choose.rl.moves+1);
       check('the last figure into the home lane wins: winner, results and a Table Moment are in the room',seen.win.winner==='a'&&seen.win.players[0].c4Result==='win'&&seen.win.players[0].totalScore===4&&seen.win.players[1].c4Result==='loss'&&!!seen.win.moment);
       check('an away player has the die thrown and the figure chosen for them, and the room says so',seen.auto.rl.moves>=1&&/skipped/.test(seen.auto.lastAct)&&seen.auto.rl.p[2][0]===0);

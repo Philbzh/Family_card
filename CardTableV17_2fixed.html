@@ -6564,7 +6564,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=497;
+const APP_BUILD=498;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -36992,6 +36992,7 @@ function rlPlayFx(rl){
 function rlAfterAction(state,res){
   const g=state.rl,pl=state.players[g.colors.indexOf(rlRules().color(g))]||state.players[0];
   state.curIdx=g.turn;
+  state.lastAct='';   // every action writes its own line (or none), so an old event is never shown again
   const who=esc(state.players[res&&res.c!=null?g.colors.indexOf(res.c):g.turn]?.name||'');
   if(res&&res.hit){const v=state.players[g.colors.indexOf(res.hit.c)];state.lastAct=(res.revenge?'Revenge! ':'')+who+' sends '+esc(v?v.name:'a rival')+' home!';}
   else if(res&&res.to>rlRules().LAST_TRACK&&res.from<=rlRules().LAST_TRACK)state.lastAct=who+' brings a figure safely home.';
@@ -37054,7 +37055,8 @@ function rRealmsTable(){
   const busy=!!G.rlBusy||!!G.rlPending||(typeof RLS!=='undefined'&&RLS.busy);
   let hint=(online?state?.lastAct:G.llast)||'';
   if(online&&g&&g.phase==='move'&&!mine)hint=esc(p.name)+' is choosing a figure…';
-  if(!hint)hint=botTurn?esc(p.name)+' is thinking…':(!mine&&online)?'Waiting for '+esc(p.name)+'…':'Roll a six to bring a figure out.';
+  const cc=p?p.rlColor:null,anyOut=!!(g&&cc!=null&&g.p[cc].some(r=>r>=0));
+  if(!hint)hint=botTurn?esc(p.name)+' is thinking…':(!mine&&online)?'Waiting for '+esc(p.name)+'…':(anyOut?'Roll the die.':'Roll a six to bring a figure out. You have three tries.');
   let actionBar='';
   if(g&&g.winner==null){
     if(botTurn||(!mine&&online))actionBar=`<div class="poker-actions"><div class="poker-action-row"><div class="dd-waiting">${botTurn?esc(p.name)+' is playing…':'Watching '+esc(p.name)+' play live'}</div></div></div>`;
