@@ -3332,9 +3332,45 @@ button.bg-power-tokens.ready{border-color:var(--gold2);animation:bg-cell-call .9
 }
 
 /* Hidden Realms: the painted board sits in the table screen */
-.game-realms{display:flex;flex-direction:column}
-.rl-wrap{flex:1 1 auto;min-height:0;padding:.3rem .5rem}
-#rl-stage{width:100%;height:calc(100dvh - 330px);min-height:280px;max-height:900px}
+@font-face{font-family:Cormorant;src:url(assets/realms/CormorantGaramond.woff2) format("woff2");font-weight:300 700;font-display:swap}
+/* the Hidden Realms table: the painted board takes the whole screen, everything else is laid over it */
+.game-realms{display:block!important;position:relative;height:100dvh;min-height:100dvh;overflow:hidden;padding:0!important}
+.rl-screen{position:absolute;inset:0;background:#050a0c}
+#rl-stage{position:absolute;inset:0;width:auto;height:auto;max-height:none;min-height:0}
+.game-realms .rls{border-radius:0;min-height:0}
+.rl-bar{position:absolute;left:0;right:0;top:0;z-index:6;display:flex;align-items:center;gap:.7rem;padding:max(.5rem,env(safe-area-inset-top)) .8rem 1.1rem;background:linear-gradient(rgba(3,8,12,.88),rgba(3,8,12,0));pointer-events:none}
+.rl-bar>*{pointer-events:auto}
+.rl-title{font:600 clamp(.85rem,2.6vw,1.15rem) Cormorant,Georgia,serif;letter-spacing:.24em;text-transform:uppercase;color:#e6c36a;white-space:nowrap}
+.rl-turn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 .86rem var(--sans,system-ui);color:var(--paper2,#d8cdb0);opacity:.9}
+.rl-turn.mine{color:#f4d98a;opacity:1}
+.rl-ico{display:flex;gap:.35rem}
+.rl-plaques{position:absolute;inset:0;pointer-events:none;z-index:5}
+.rl-pl{position:absolute;display:flex;align-items:center;gap:.5rem;width:min(11.5rem,44vw);padding:.35rem .55rem .35rem .4rem;border-radius:.8rem;background:linear-gradient(160deg,rgba(26,22,18,.92),rgba(10,9,8,.92));border:1px solid color-mix(in srgb,var(--c) 45%,#5a4420);box-shadow:0 6px 18px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,236,170,.12);opacity:.62;transition:opacity .4s,box-shadow .4s}
+.rl-pl.active{opacity:1;box-shadow:0 0 0 1px var(--c),0 0 22px color-mix(in srgb,var(--c) 55%,transparent),0 6px 18px rgba(0,0,0,.55)}
+.rl-plav{width:2.3rem;height:2.3rem;flex:none;border-radius:50%;overflow:hidden;border:2px solid #9a7a36;box-shadow:0 0 0 1px #2a2013}
+.rl-plav img,.rl-plav>*{width:100%!important;height:100%!important;object-fit:cover;display:block}
+.rl-plnm{position:absolute;left:3.5rem;top:.3rem;right:.5rem;font:600 .78rem var(--sans,system-ui);color:#f0e6cc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rl-sks{margin-left:auto;margin-top:1.15rem;display:flex;gap:.28rem}
+.rl-sk{width:.7rem;height:.7rem;border-radius:50%;border:1.5px solid #8a6c2e;background:#0c0a07;box-shadow:inset 0 1px 2px rgba(0,0,0,.8)}
+.rl-sk.on{border-color:var(--c);background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 40%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 50%,#000));box-shadow:0 0 8px var(--c)}
+.rl-pl.c0{left:.7rem;top:4.6rem}.rl-pl.c1{right:.7rem;top:4.6rem}.rl-pl.c2{right:.7rem;bottom:6.2rem}.rl-pl.c3{left:.7rem;bottom:6.2rem}
+.rl-hint{position:absolute;left:1rem;right:1rem;bottom:6.1rem;text-align:center;z-index:5;pointer-events:none;font:italic 500 clamp(.95rem,2.6vw,1.15rem) Cormorant,Georgia,serif;color:#efe3c4;text-shadow:0 2px 8px #000,0 0 16px #000;letter-spacing:.03em}
+.rl-dock{position:absolute;left:0;right:0;bottom:max(.8rem,env(safe-area-inset-bottom));z-index:6;display:flex;justify-content:center;pointer-events:none}
+.rl-dock>*{pointer-events:auto}
+.rl-roll{display:flex;flex-direction:column;align-items:center;gap:.2rem;background:none;border:0;cursor:pointer;padding:0}
+.rl-tray{display:block;width:4.6rem;height:4.6rem;padding:.7rem;border-radius:1.2rem;background:radial-gradient(circle at 50% 35%,#4a1c24,#240c11 75%);border:2px solid #b8924a;box-shadow:0 0 0 3px #2a2013,0 10px 24px rgba(0,0,0,.65),inset 0 0 18px rgba(0,0,0,.7);transition:transform .15s}
+.rl-roll:active .rl-tray{transform:scale(.94)}
+.rl-roll:not(:disabled) .rl-tray{animation:rlbreath 2.4s ease-in-out infinite}
+@keyframes rlbreath{50%{box-shadow:0 0 0 3px #2a2013,0 0 26px rgba(240,207,122,.55),0 10px 24px rgba(0,0,0,.65),inset 0 0 18px rgba(0,0,0,.7)}}
+.rl-roll:disabled{opacity:.5;cursor:default}
+.rl-rolltx{font:600 .8rem Cormorant,Georgia,serif;letter-spacing:.2em;text-transform:uppercase;color:#e6c36a}
+.rl-wait{padding:.55rem 1.2rem;border-radius:99px;background:rgba(10,9,8,.85);border:1px solid #6a5226;font:italic 500 1rem Cormorant,Georgia,serif;color:#e6d9b5}
+.rl-talk{position:absolute;left:.8rem;bottom:max(.8rem,env(safe-area-inset-bottom));z-index:7}
+.rl-talk summary{list-style:none;width:2.9rem;height:2.9rem;padding:.55rem;border-radius:50%;background:rgba(10,9,8,.85);border:1px solid #6a5226;cursor:pointer}
+.rl-talk summary::-webkit-details-marker{display:none}
+.rl-talk[open]>:not(summary){position:absolute;left:0;bottom:3.4rem;width:min(90vw,26rem);background:rgba(10,9,8,.95);border:1px solid #6a5226;border-radius:1rem;padding:.4rem}
+.game-realms .rls-view{top:auto;bottom:max(.8rem,env(safe-area-inset-bottom));right:.8rem;min-height:2.9rem;border-radius:99px;padding:0 1rem;font:600 .72rem Cormorant,Georgia,serif;letter-spacing:.18em;text-transform:uppercase;display:flex;align-items:center;gap:.4rem;background:rgba(10,9,8,.85);border:1px solid #6a5226;color:#e6c36a}
+@media(orientation:portrait){.rl-pl.c0{left:.5rem;top:4.2rem}.rl-pl.c1{right:.5rem;top:4.2rem}.rl-pl.c2{right:.5rem;bottom:7.4rem}.rl-pl.c3{left:.5rem;bottom:7.4rem}.rl-hint{bottom:7.2rem}.rl-pl{width:min(10.5rem,46vw)}}
 .rl-colav{width:2.2rem;height:2.2rem;flex:none;border-radius:50%;overflow:hidden;display:block}
 .rl-colav img,.rl-colav>*{width:100%!important;height:100%!important;object-fit:cover;display:block}
 .rl-colrow{display:flex;align-items:center;gap:.6rem;padding:.3rem 0}
@@ -6564,7 +6600,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=498;
+const APP_BUILD=499;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -30877,7 +30913,7 @@ function onSrvCore(state){
       }
       if(state.gameId==='realms'){
         if(state.winner!==prevWinner){
-          SFX.win();v14WinnerBurst();celebrateWin(state.winnerName,state.winnerAv);fxPulse('gold');
+          celebrateWin(state.winnerName,state.winnerAv);fxPulse('gold');
           const wIdx=(state.players||[]).findIndex(p=>p.id===state.winner);if(wIdx>=0)fxSeatGlow(wIdx,'gold');
           if(state.winner===G.myPid){G.tw++;localStorage.setItem('ct_tw',G.tw);}
           addHistory({game:'realms',winner:state.winnerName,winnerAvatar:state.winnerAv,date:new Date().toISOString(),players:(state.players||[]).map(p=>p.name),mode:'online',
@@ -36781,7 +36817,7 @@ async function rlRollLocal(){
   const k=g.turn,pl=G.lp[k],bot=isBotPlayer(pl);
   G.rlBusy=true;RLS.snd=G.snd;render();
   const n=rnd(1,6),c=rlRules().color(g);
-  await RLS.roll(n);
+  await RLS.roll(n,c);
   const what=rlRules().roll(g,n);
   G.lcur=g.turn;
   G.llast=what==='choose'?(n===6?'A six!':esc(pl.name)+' rolled '+n+'.'):what==='again'?(n===6?'A six, but nothing can move. Roll again.':'No six yet. Roll again.'):'Nothing can move.';
@@ -36816,7 +36852,7 @@ function rlEnd(c){
   const winner=G.lp.find(x=>x.rlColor===c)||G.lp[0];
   G.lp.forEach(x=>{x.totalScore=rlHome(G.rl,x.rlColor);x.rlCap=(G.rl.cap&&G.rl.cap[x.rlColor])||0;});
   G.tw++;localStorage.setItem('ct_tw',G.tw);
-  SFX.win();v14WinnerBurst();celebrateWin(winner.name,winner.avatar);fxPulse('gold');
+  celebrateWin(winner.name,winner.avatar);fxPulse('gold');
   const wIdx=G.lp.findIndex(x=>x===winner);if(wIdx>=0)fxSeatGlow(wIdx,'gold');
   addHistory({game:'realms',winner:winner.name,winnerAvatar:winner.avatar,date:new Date().toISOString(),
     players:G.lp.map(x=>x.name),
@@ -36981,7 +37017,7 @@ function rlPlayFx(rl){
     try{
       if(typeof RLS!=='undefined'&&RLS.mounted&&G.scr==='table'){
         RLS.snd=G.snd;
-        if(fx.roll)await RLS.roll(fx.roll.n);
+        if(fx.roll)await RLS.roll(fx.roll.n,fx.roll.by);
         if(fx.move)await RLS.move(fx.move);
       }
     }catch(e){}
@@ -37008,8 +37044,8 @@ function rlAfterAction(state,res){
 }
 function rlApplyRoll(state,n,keepOnly){
   const g=state&&state.rl;if(!g||g.phase!=='roll'||g.winner!=null)return false;
-  const what=rlRules().roll(g,n);if(!what)return false;
-  const fx={roll:{n,what},move:null};let res=null;
+  const by=rlRules().color(g),what=rlRules().roll(g,n);if(!what)return false;
+  const fx={roll:{n,what,by},move:null};let res=null;
   if(what==='choose'){const m=rlRules().moves(g,n);if(m.length===1){res=rlRules().move(g,m[0].i);fx.move=res;}}
   g.moves=(g.moves||0)+1;g.fx=fx;
   rlAfterAction(state,res);return true;
@@ -37043,6 +37079,11 @@ async function oRlAuto(){
   state._ts=Date.now();onSrv(state);
   await dbWrite(G.roomId,state);
 }
+// small engraved line icons for the Hidden Realms screen (no emoji)
+const RL_ICON={
+  die:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 41 13.5v21L24 44 7 34.5v-21z" fill="#14100a" stroke="#d7a845" stroke-width="2.4" stroke-linejoin="round"/><path d="M7 13.5 24 23l17-9.5M24 23v21" fill="none" stroke="#d7a845" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="13.2" r="1.9" fill="#f0cf7a"/><circle cx="15" cy="26" r="1.9" fill="#f0cf7a"/><circle cx="15" cy="33" r="1.9" fill="#f0cf7a"/><circle cx="33" cy="26" r="1.9" fill="#f0cf7a"/><circle cx="33" cy="33" r="1.9" fill="#f0cf7a"/></svg>',
+  chat:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 10h32a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H22l-9 8v-8H8a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3z" fill="none" stroke="#d7a845" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="21.5" r="2" fill="#f0cf7a"/><circle cx="24" cy="21.5" r="2" fill="#f0cf7a"/><circle cx="32" cy="21.5" r="2" fill="#f0cf7a"/></svg>'
+};
 function rRealmsTable(){
   const online=G.isOnline,state=online?G.srv:null;
   const players=online?(state?.players||[]):G.lp;
@@ -37051,29 +37092,36 @@ function rRealmsTable(){
   const mine=isMyTurn();
   const botTurn=!!(p&&(online?p.bot:isBotPlayer(p)));
   const phase=g?g.phase:'roll';
-  const standings=players.map(pl=>{const c=pl.rlColor;const col=c!=null?RLS.worlds[c].css:'#ccc';return`<span class="y-standing-pill${pl===p?' active':''}" style="border-color:${col}55"><i class="rl-dot" style="background:${col}"></i>${avHTML(pl.avatar)}${esc(pl.name)}: ${rlHome(g,c)}/4 home</span>`;}).join('');
   const busy=!!G.rlBusy||!!G.rlPending||(typeof RLS!=='undefined'&&RLS.busy);
   let hint=(online?state?.lastAct:G.llast)||'';
   if(online&&g&&g.phase==='move'&&!mine)hint=esc(p.name)+' is choosing a figure…';
   const cc=p?p.rlColor:null,anyOut=!!(g&&cc!=null&&g.p[cc].some(r=>r>=0));
   if(!hint)hint=botTurn?esc(p.name)+' is thinking…':(!mine&&online)?'Waiting for '+esc(p.name)+'…':(anyOut?'Roll the die.':'Roll a six to bring a figure out. You have three tries.');
-  let actionBar='';
+  // the players sit at their worlds: a plaque with the portrait, the name and four sockets that fill as figures come home
+  const plaques=players.map(pl=>{
+    const c=pl.rlColor;if(c==null)return'';const col=RLS.worlds[c].css,home=rlHome(g,c);
+    const sockets=[0,1,2,3].map(i=>`<i class="rl-sk${i<home?' on':''}" style="--c:${col}"></i>`).join('');
+    return`<div class="rl-pl c${c}${pl===p?' active':''}" style="--c:${col}"><span class="rl-plav">${avHTML(pl.avatar)}</span><span class="rl-plnm">${esc(pl.name)}</span><span class="rl-sks">${sockets}</span></div>`;}).join('');
+  // the die in its tray is the roll button
+  let dock='';
   if(g&&g.winner==null){
-    if(botTurn||(!mine&&online))actionBar=`<div class="poker-actions"><div class="poker-action-row"><div class="dd-waiting">${botTurn?esc(p.name)+' is playing…':'Watching '+esc(p.name)+' play live'}</div></div></div>`;
-    else if(phase==='roll')actionBar=`<div class="poker-actions"><div class="poker-action-row"><button class="btn btn-gold btn-full" data-a="rlroll"${busy?' disabled':''}>🎲 ${g.tries?'Roll again (try '+(g.tries+1)+' of 3)':'Roll the die'}</button></div></div>`;
-    else actionBar=`<div class="poker-actions"><div class="poker-action-row"><div class="dd-waiting">Tap a figure with an arrow</div></div></div>`;
+    if(botTurn||(!mine&&online))dock=`<div class="rl-wait">${botTurn?esc(p.name)+' is playing…':'Watching '+esc(p.name)+' play'}</div>`;
+    else if(phase==='roll')dock=`<button class="rl-roll" data-a="rlroll"${busy?' disabled':''} aria-label="Roll the die"><span class="rl-tray">${RL_ICON.die}</span><span class="rl-rolltx">${g.tries?'Try '+(g.tries+1)+' of 3':'Roll'}</span></button>`;
+    else dock=`<div class="rl-wait">Tap a figure with an arrow</div>`;
   }
   return`<div id="s-table" class="scr on game-realms">
-    <div class="game-bar">
-      <div class="gb-game">🗡️ Hidden Realms</div>
-      <div class="gb-turn${mine&&!botTurn?' mine':''}">${avChar(p.avatar)} ${esc(p.name)}’s turn</div>
-      <div class="gb-right">${rulesBtn()}${quitBtn()}${sndBtn()}</div>
+    <div class="rl-screen">
+      <div id="rl-stage"></div>
+      <div class="rl-bar">
+        <span class="rl-title">Hidden Realms</span>
+        <span class="rl-turn${mine&&!botTurn?' mine':''}">${avChar(p.avatar)} ${esc(p.name)}’s turn</span>
+        <span class="rl-ico">${rulesBtn()}${quitBtn()}${sndBtn()}</span>
+      </div>
+      <div class="rl-plaques">${plaques}</div>
+      <div class="rl-hint">${hint}</div>
+      <div class="rl-dock">${dock}</div>
+      <details class="rl-talk"><summary aria-label="Reactions">${RL_ICON.chat}</summary>${talkStripHTML()}</details>
     </div>
-    <div class="y-standings-strip">${standings}</div>
-    <div class="rl-wrap"><div id="rl-stage"></div></div>
-    <div class="y-hint">${hint}</div>
-    ${actionBar}
-    ${talkStripHTML()}
   </div>`;
 }
 /* ── Draw-it: the table ──
