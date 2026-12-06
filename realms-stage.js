@@ -165,7 +165,10 @@ function drawBoard(cv,img){
 /* ═══ the stage: built once, kept alive, put back into the table screen after every render ═══ */
 const CSS=`
 .rls{position:relative;width:100%;height:100%;min-height:260px;overflow:hidden;border-radius:18px;background:radial-gradient(ellipse at 50% 45%,#0e1c18 0%,#050a0c 100%);touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.rls-sky{position:absolute;inset:0;background:linear-gradient(#03060a 0,#09161a calc(var(--hz,-400px) - 220px),#2b2216 calc(var(--hz,-400px) - 18px),#15100a calc(var(--hz,-400px) + 4px),#070605 100%)}
+.rls-bdstrip{position:absolute;left:0;display:flex;pointer-events:none;will-change:transform}
+.rls-bd{flex:none;height:100%;background-size:100% 100%;background-position:center bottom;position:relative;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 25%,#000 75%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 25%,#000 75%,transparent 100%)}
+.rls-bd::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#04070a 0,rgba(4,7,10,0) 22%,rgba(4,7,10,0) 70%,rgba(7,6,5,.85) 100%)}
+.rls-sky{position:absolute;inset:0;overflow:hidden;background:linear-gradient(#03060a 0,#09161a calc(var(--hz,-400px) - 220px),#2b2216 calc(var(--hz,-400px) - 18px),#15100a calc(var(--hz,-400px) + 4px),#070605 100%)}
 .rls-stage{position:absolute;inset:0;perspective:2600px;perspective-origin:50% 50%;overflow:hidden}
 .rls-ground{position:absolute;left:-6100px;top:-6100px;width:14000px;height:14000px;transform:translateZ(-60px);background:radial-gradient(circle at 50% 50%,#241a11 0,#17100a 18%,#0b0805 38%,rgba(5,4,3,0) 50%),repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 90px,rgba(255,220,160,.025) 90px 180px);pointer-events:none}
 .rls-pf{position:absolute;background:linear-gradient(180deg,#5a4020 0,#33230f 18%,#1c130a 100%);box-shadow:inset 0 0 40px rgba(0,0,0,.6)}
@@ -297,7 +300,7 @@ function aim(mode,h){
   const f0=fit(),t=st.tgt,w=st.root.clientWidth,hh=st.root.clientHeight;
   if(st.follow&&mode==='follow'&&h){
     // the chase view: low behind the figure, looking the way it walks, the road ahead of it
-    t.fx=h.x;t.fy=h.y;t.f=f0*(w<hh?1.7:1.9);t.tilt=58;t.rot=st.heading;t.persp=1100;t.sy=hh*.2;
+    t.fx=h.x;t.fy=h.y;t.f=f0*(w<hh?1.7:1.9);t.tilt=70;t.rot=st.heading;t.persp=720;t.sy=hh*.12;
   }else{t.fx=900;t.fy=900;t.f=f0;t.tilt=14;t.rot=0;t.persp=2600;t.sy=0;}
 }
 function camFrame(){
@@ -309,9 +312,20 @@ function camFrame(){
   st.stageEl.style.perspective=c.persp.toFixed(0)+'px';
   // the horizon of the table: where the board plane vanishes on the screen (far above the frame in the overview)
   const hz=st.root.clientHeight/2+c.sy-c.persp/Math.tan(Math.max(.05,c.tilt*Math.PI/180));st.sky.style.setProperty('--hz',Math.max(-4000,Math.min(4000,hz)).toFixed(0)+'px');
+  // the backdrop stands where the far edge of the table fades out; it turns with the camera like a painted panorama (azimuth = -rotation)
+  if(c.tilt>40){
+    // where the far edge of the table (5800 board pixels beyond its centre, straight ahead) falls on the screen
+    const th=c.tilt*Math.PI/180,rr=c.rot*Math.PI/180,yb=(900-c.fx)*Math.sin(rr)+(900-c.fy)*Math.cos(rr)-5800;
+    const hzv=Math.max(0,Math.min(st.root.clientHeight,st.root.clientHeight/2+(c.f*yb*Math.cos(th)+c.sy)*c.persp/(c.persp-c.f*yb*Math.sin(th))+20));
+    const imgW=Math.min(1700,90*c.persp*Math.PI/180*.9),imgH=imgW/1.5,az=((-c.rot%360)+360)%360;
+    st.strip.style.display='flex';st.strip.style.opacity=Math.min(1,(c.tilt-40)/14).toFixed(2);st.strip.style.height=imgH.toFixed(0)+'px';st.strip.style.top=(hzv+imgH*.12-imgH).toFixed(0)+'px';
+    // each backdrop covers 120 degrees and overlaps its neighbours by 30, where they cross-fade; the first one starts at -150 degrees
+    let i=0;for(const k of st.strip.children){k.style.width=(imgW*4/3).toFixed(0)+'px';k.style.marginLeft=i++?(-imgW/3).toFixed(0)+'px':'0';}
+    st.strip.style.transform='translateX('+(st.root.clientWidth/2-(az+150)*imgW/90).toFixed(1)+'px)';
+  }else st.strip.style.display='none';
   st.board.style.setProperty('--t',c.tilt.toFixed(2));
   const el=90-c.tilt;   // how high the camera looks down from: 76 degrees in the overview, about 30 in the chase
-  st.board.style.setProperty('--w30',Math.max(0,Math.min(1,(50-el)/20)).toFixed(3));st.board.style.setProperty('--w50',Math.max(0,1-Math.abs(el-50)/20).toFixed(3));st.board.style.setProperty('--w70',Math.max(0,Math.min(1,(el-50)/20)).toFixed(3));st.board.style.setProperty('--r',c.rot.toFixed(2));
+  st.board.style.setProperty('--w30','1');st.board.style.setProperty('--w50',Math.max(0,Math.min(1,(el-30)/20)).toFixed(3));st.board.style.setProperty('--w70',Math.max(0,Math.min(1,(el-50)/20)).toFixed(3));   // stacked: the low view is always there, the higher ones fade in over it (no ghosting)
   if(st.follow&&st.focus)aim('follow',st.focus);
 }
 /* sparks and dust in screen space */
@@ -458,8 +472,8 @@ function setFollow(on){st.follow=!!on;const b=$q('.rls-view');if(b){b.innerHTML=
 function build(){
   const st0=document.createElement('style');st0.textContent=CSS;document.head.appendChild(st0);
   const root=document.createElement('div');root.className='rls';
-  root.innerHTML='<div class="rls-sky"></div><div class="rls-stage"><div class="rls-cam"><div class="rls-board" style="--t:14"><div class="rls-ground"></div><div class="rls-pf s"></div><div class="rls-pf n"></div><div class="rls-pf e"></div><div class="rls-pf w"></div><canvas class="rls-floor" width="1800" height="1800"></canvas><div class="rls-dshadow"></div><div class="rls-die3"><div class="rls-cube3"></div></div></div></div></div><canvas class="rls-fx"></canvas><div class="rls-flash"></div><div class="rls-shout"></div><button class="rls-view" type="button" aria-pressed="true"></button>';
-  st.root=root;st.stageEl=root.querySelector('.rls-stage');st.sky=root.querySelector('.rls-sky');st.cam=root.querySelector('.rls-cam');st.board=root.querySelector('.rls-board');st.fx=root.querySelector('.rls-fx');
+  root.innerHTML='<div class="rls-sky"><div class="rls-bdstrip"></div></div><div class="rls-stage"><div class="rls-cam"><div class="rls-board" style="--t:14"><div class="rls-ground"></div><div class="rls-pf s"></div><div class="rls-pf n"></div><div class="rls-pf e"></div><div class="rls-pf w"></div><canvas class="rls-floor" width="1800" height="1800"></canvas><div class="rls-dshadow"></div><div class="rls-die3"><div class="rls-cube3"></div></div></div></div></div><canvas class="rls-fx"></canvas><div class="rls-flash"></div><div class="rls-shout"></div><button class="rls-view" type="button" aria-pressed="true"></button>';
+  st.root=root;st.stageEl=root.querySelector('.rls-stage');st.sky=root.querySelector('.rls-sky');st.strip=root.querySelector('.rls-bdstrip');st.ground=root.querySelector('.rls-ground');st.cam=root.querySelector('.rls-cam');st.board=root.querySelector('.rls-board');st.fx=root.querySelector('.rls-fx');
   const cube=root.querySelector('.rls-cube3');
   for(let v=1;v<=6;v++){const f=document.createElement('div');f.className='f f'+v;f.innerHTML=DIE_POS[v].map(([r,k])=>`<span class="pip" style="grid-row:${r};grid-column:${k}"></span>`).join('');cube.appendChild(f);}
   root.querySelector('.rls-view').addEventListener('click',e=>{e.stopPropagation();setFollow(!st.follow);});
@@ -478,6 +492,12 @@ function build(){
     h.target=mk('target',112,112);h.target.style.display='none';h.target.style.color=WORLD[c].css;
     st.pieces[c].push(h);st.all.push(h);setRel(h,-1);
   }
+  // the horizon: four backdrops, one beyond each world, turning with the camera like a painted panorama (north-east is the Observatory, then the Archive, the Vaults, the Wilds)
+  const BD=[['bg_wilds',null],['bg_observatory','linear-gradient(180deg,#050a18 0,#0e1c3a 48%,#2b2a3a 78%,#14110d 100%)'],['bg_archive','linear-gradient(180deg,#0c0708 0,#2a1218 50%,#3a2418 80%,#120d09 100%)'],['bg_vaults','linear-gradient(180deg,#0a0706 0,#2a1410 50%,#3a1c10 82%,#110907 100%)']];
+  const order=[1,2,3,0,1,2];   // wilds 0, observatory 1, archive 2, vaults 3: the strip starts at north (0 degrees) with the Observatory; one lead-in image for the wrap
+  const lead=[3,0,1,2,3,0];   // centred on the compass points: north the Wilds, east the Observatory, south the Archive, west the Vaults
+  lead.forEach(w=>{const d=document.createElement('div');d.className='rls-bd';d.dataset.w=w;d.style.background=BD[w][1]||'#0a1410';st.strip.appendChild(d);});
+  BD.forEach((b,w)=>{const im=new Image();im.onload=()=>{st.strip.querySelectorAll('.rls-bd[data-w="'+w+'"]').forEach(d=>{d.style.backgroundImage='url('+im.src+')';d.style.backgroundSize='100% 100%';});};im.src=A+b[0]+'.webp';});
   setFollow(st.follow);
   st.ready=new Promise(ok=>{const im=new Image();im.onload=()=>{drawBoard(root.querySelector('.rls-floor'),im);ok();};im.onerror=ok;im.src=A+'hr_board.webp';});
   requestAnimationFrame(loop);
@@ -488,7 +508,7 @@ function mount(el){
   if(st.root.parentNode!==el){el.innerHTML='';el.appendChild(st.root);}
   return st.ready;
 }
-window.RLS={mount,sync,shields,roll,move,choose,clearChoices,setFollow,shout,
+window.RLS={debug:()=>({cur:{...st.cur},tgt:{...st.tgt},heading:st.heading}),mount,sync,shields,roll,move,choose,clearChoices,setFollow,shout,
   rules:{star:rlStarWorld,new:rlNew,moves:rlMoves,roll:rlRoll,move:rlMove,bot:rlBot,color:rlColor,field:rlField,colors:rlColors,LAST_TRACK,LAST},
   names:NAMES,worlds:WORLD,colors:COL,
   get busy(){return st.busy;},
