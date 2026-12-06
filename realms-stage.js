@@ -200,6 +200,7 @@ const CSS=`
 .rls-floor{position:absolute;left:0;top:0;width:1800px;height:1800px}
 .rls .bb{position:absolute;transform-origin:50% 100%;transform:rotateZ(calc(var(--r,0) * -1deg)) rotateX(calc(var(--t) * -1deg)) translateY(calc(var(--lift,0) * -1px));pointer-events:none;will-change:transform}
 .rls .bb img{display:block;width:100%;height:100%;pointer-events:none}
+.rls .lm{filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}.rls .lmshadow{position:absolute;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.55),rgba(0,0,0,0) 70%);pointer-events:none}
 .rls .fig{position:absolute;inset:0}.rls .fig img{position:absolute;inset:0}
 .rls .fig .f30{opacity:var(--w30,0)}.rls .fig .f50{opacity:var(--w50,0)}.rls .fig .f70{opacity:var(--w70,1)}
 .rls .fld{position:absolute;border-radius:50%;pointer-events:none;z-index:1;mix-blend-mode:plus-lighter;background:radial-gradient(circle,var(--c2,#fff) 0%,var(--c,#fff) 46%,transparent 72%);box-shadow:0 0 14px 2px var(--c,#fff)}
@@ -299,7 +300,7 @@ function fieldsUpdate(dt){
     f.e.style.transform=f.flash>0?'scale('+(1+f.flash*.5).toFixed(3)+')':'';f.e.style.filter=f.flash>0?'brightness('+(1+f.flash*1.4).toFixed(2)+')':'';});
 }
 // the figure pictures are 360x540 shown at 120x180 board pixels; the centre of the base sits 77 percent of the way down
-const SPW=156,SPH=234,SPA=.77;
+const SPW=190,SPH=285,SPA=.72;
 function place(h){
   h.el.style.left=(h.x-SPW/2)+'px';h.el.style.top=(h.y-SPA*SPH)+'px';
   h.el.style.setProperty('--lift',h.lift);
@@ -496,6 +497,11 @@ function build(){
   [...TRACK,...[0,1,2,3].flatMap(w=>[1,2,3,4,5].map(k=>LANEC[w](k)))].forEach(([c,r])=>{
     const [x,y]=cellXY(c,r),e=mk('fld',84,84);e.style.left=(x-42)+'px';e.style.top=(y-42)+'px';e.style.opacity=0;
     st.FLD.set(c+','+r,{e,lit:0,flash:0,col:-1,x,y});});
+  /* a landmark of each world stands in its outer corner, upright like the figures, so the board has a skyline from every side */
+  [['wilds',160,160,320],['observatory',1640,160,320],['archive',1640,1640,320],['vaults',160,1640,320]].forEach(([n,x,y,w])=>{
+    const sh=mk('lmshadow',w*.8,w*.22);sh.style.left=(x-w*.4)+'px';sh.style.top=(y-w*.11)+'px';
+    const e=mk('bb lm',w);e.style.left=(x-w/2)+'px';e.style.top=y+'px';
+    const im=new Image();im.draggable=false;im.onload=()=>{e.style.top=(y-w*im.naturalHeight/im.naturalWidth)+'px';e.style.height=(w*im.naturalHeight/im.naturalWidth)+'px';};im.src=A+'lm_'+n+'.webp';e.appendChild(im);});
   const names=['green','yellow','blue','red'];
   for(let c=0;c<4;c++)for(let k=0;k<4;k++){
     const h={color:c,k,rel:-1,x:0,y:0,lift:0,on:true,moving:false};
