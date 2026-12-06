@@ -116,7 +116,7 @@ const S=120,BW=1800;
 /* the painted board is 1125 px; the 15 x 15 fields sit on its slabs (arms a little longer than wide) */
 const K=BW/1125,AX=[];for(let i=0;i<15;i++)AX.push((i<6?562.5-101.5-(5.5-i)*69.2:i<9?562.5+(i-7)*67.7:562.5+101.5+(i-8.5)*69.2)*K);
 const cellXY=(c,r)=>[AX[c],AX[r]];
-const YC=[[274,270],[859,270],[859,859],[274,859]].map(p=>[p[0]*K,p[1]*K]);
+const YC=[[253,253],[872,253],[872,872],[253,872]].map(p=>[p[0]*K,p[1]*K]);
 const TRACK=[];
 const run=(c0,r0,c1,r1)=>{const n=Math.max(Math.abs(c1-c0),Math.abs(r1-r0));for(let i=0;i<=n;i++)TRACK.push([c0+Math.sign(c1-c0)*i,r0+Math.sign(r1-r0)*i]);};
 run(1,6,5,6);run(6,5,6,0);run(7,0,7,0);run(8,0,8,5);run(9,6,14,6);run(14,7,14,7);run(14,8,9,8);run(8,9,8,14);run(7,14,7,14);run(6,14,6,9);run(5,8,0,8);run(0,7,0,7);run(0,6,0,6);
@@ -138,7 +138,23 @@ function posOf(h,rel){
 }
 function drawBoard(cv,img){
   const g=cv.getContext('2d');
-  g.fillStyle='#2b2723';g.fillRect(0,0,BW,BW);g.imageSmoothingQuality='high';g.drawImage(img,0,0,BW,BW);
+  g.fillStyle='#1a1612';g.fillRect(0,0,BW,BW);g.imageSmoothingQuality='high';
+  /* the board is built in code on the exact 15 x 15 grid out of the artist's texture kit (1254 px picture: four corner textures, a stone patch, the compass) */
+  g.save();g.scale(K,K);
+  const tile=document.createElement('canvas');tile.width=tile.height=320;const tg=tile.getContext('2d');
+  [[0,0,1,1],[160,0,-1,1],[0,160,1,-1],[160,160,-1,-1]].forEach(([x,y,fx,fy])=>{tg.save();tg.translate(x+(fx<0?160:0),y+(fy<0?160:0));tg.scale(fx,fy);tg.drawImage(img,235,215,160,160,0,0,160,160);tg.restore();});
+  const stone=g.createPattern(tile,'repeat');
+  g.fillStyle=stone;g.fillRect(0,0,1125,1125);
+  const gold=(x,y,w,h,lw)=>{g.lineWidth=lw+4;g.strokeStyle='rgba(0,0,0,.55)';g.strokeRect(x,y,w,h);g.lineWidth=lw;const gr=g.createLinearGradient(x,y,x+w,y+h);gr.addColorStop(0,'#f0cf7a');gr.addColorStop(.5,'#a87a28');gr.addColorStop(1,'#e2bc62');g.strokeStyle=gr;g.strokeRect(x,y,w,h);};
+  [[22,22,543,535,45,45],[688,22,547,535,664,45],[688,690,547,545,664,664],[22,690,543,545,45,664]].forEach(([sx,sy,sw,sh,dx,dy])=>{g.drawImage(img,sx,sy,sw,sh,dx,dy,416,416);gold(dx,dy,416,416,3);});
+  g.drawImage(img,545,540,165,165,461,461,203,203);gold(461,461,203,203,3);
+  gold(45,45,1035,1035,7);
+  g.restore();
+  /* the yards: a round plate of the arm stone with a gold lip, over the picture's own plate */
+  YC.forEach(([x,y])=>{const R=150*K;g.save();g.beginPath();g.arc(x,y,R,0,7);g.clip();g.save();g.scale(K,K);g.fillStyle=stone;g.fillRect(0,0,1125,1125);g.restore();
+    const sh=g.createRadialGradient(x,y,R*.6,x,y,R);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,0,.5)');g.fillStyle=sh;g.fillRect(x-R,y-R,2*R,2*R);g.restore();
+    const lip=g.createLinearGradient(x-R,y-R,x+R,y+R);lip.addColorStop(0,'#f0cf7a');lip.addColorStop(.5,'#9a6f24');lip.addColorStop(1,'#e2bc62');
+    g.lineWidth=10;g.strokeStyle='rgba(0,0,0,.5)';g.beginPath();g.arc(x,y,R+3,0,7);g.stroke();g.lineWidth=7;g.strokeStyle=lip;g.beginPath();g.arc(x,y,R,0,7);g.stroke();g.lineWidth=2;g.strokeStyle='rgba(232,200,114,.7)';g.beginPath();g.arc(x,y,R-12,0,7);g.stroke();});
   /* a round plate of dark stone with a gold rim: it lights up under a figure */
   /* a field is a shallow carved well: a bronze lip lit from the upper left, an inner shadow on the lit side, a lit wall on the far side,
      and a floor of dark stone or, for the coloured fields, a gemstone inlay. The light is fixed in the world, so the shading is right from every side. */
@@ -499,7 +515,7 @@ function build(){
   lead.forEach(w=>{const d=document.createElement('div');d.className='rls-bd';d.dataset.w=w;d.style.background=BD[w][1]||'#0a1410';st.strip.appendChild(d);});
   BD.forEach((b,w)=>{const im=new Image();im.onload=()=>{st.strip.querySelectorAll('.rls-bd[data-w="'+w+'"]').forEach(d=>{d.style.backgroundImage='url('+im.src+')';d.style.backgroundSize='100% 100%';});};im.src=A+b[0]+'.webp';});
   setFollow(st.follow);
-  st.ready=new Promise(ok=>{const im=new Image();im.onload=()=>{drawBoard(root.querySelector('.rls-floor'),im);ok();};im.onerror=ok;im.src=A+'hr_board.webp';});
+  st.ready=new Promise(ok=>{const im=new Image();im.onload=()=>{drawBoard(root.querySelector('.rls-floor'),im);ok();};im.onerror=ok;im.src=A+'hr_tex.webp';});
   requestAnimationFrame(loop);
 }
 /* puts the stage into `el` (the table screen asks for this after every render) */
