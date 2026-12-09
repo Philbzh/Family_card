@@ -92,33 +92,24 @@ export function create(o){
     const d=new THREE.Mesh(new THREE.CylinderGeometry(.44,.46,.05,32),wellM);d.position.set(wx(x),.025,wz(y));d.receiveShadow=true;scene.add(d);}
 
   /* ── the pawns: one bronze plinth and a different crown for each world ── */
-  const footG=new THREE.LatheGeometry([[0,0],[.46,0],[.49,.04],[.46,.11],[.39,.16],[.37,.21],[.3,.27],[0,.29]].map(p=>new THREE.Vector2(...p)),40);
-  const edgeG=new THREE.TorusGeometry(.475,.022,10,56);
+  // one elegant turned piece for everybody (bronze foot, slim waist, gold collar, a cup), with a cut gem in four gold prongs; the cut of the gem is the world's own
+  const V=a=>a.map(p=>new THREE.Vector2(p[0],p[1]));
+  const footG=new THREE.LatheGeometry(V([[0,0],[.46,0],[.49,.03],[.49,.08],[.44,.12],[.34,.17],[.24,.25],[.17,.4],[.14,.58],[.15,.68],[.22,.74],[.27,.8],[.2,.84],[0,.84]]),48);
+  const edgeG=new THREE.TorusGeometry(.485,.02,10,56),collarG=new THREE.TorusGeometry(.17,.03,10,32),cupG=new THREE.TorusGeometry(.26,.026,10,36);
   const PS=.9;
-  function gemMat(c){const col=hex(c);return new THREE.MeshPhysicalMaterial({color:col,roughness:.07,metalness:.15,clearcoat:1,clearcoatRoughness:.04,emissive:col,emissiveIntensity:.2,flatShading:true,envMapIntensity:1.5});}
+  function gemMat(c){const col=hex(c);return new THREE.MeshPhysicalMaterial({color:col,roughness:.05,metalness:.1,clearcoat:1,clearcoatRoughness:.03,emissive:col,emissiveIntensity:.28,flatShading:true,envMapIntensity:1.8});}
   const deep=[[8,132,68],[226,150,16],[20,70,190],[184,22,34]];     // emerald, citrine, sapphire, ruby: deeper than the field colours
   const spinners=[];
+  // [segments, crown height, girdle radius, pavilion depth, table radius] for each world's cut: emerald step cut, citrine brilliant, sapphire tall oval, ruby round
+  const CUT=[[8,.13,.3,.3,.17],[10,.15,.34,.28,.2],[6,.2,.28,.4,.14],[14,.17,.35,.3,.2]];
+  function gemGeo(c){const [n,ch,r,pd,tr]=CUT[c];return new THREE.LatheGeometry(V([[0,-pd],[r*.55,-pd*.45],[r,0],[r*.96,.04],[tr,ch],[0,ch]]),n);}
   function crown(c,g,gm){
     const add=(geo,mat,x,y,z,cast=true)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=cast;g.add(m);return m;};
-    if(c===0){                                                     // Wilds: a cluster of emerald crystals in a bronze collar
-      add(new THREE.CylinderGeometry(.075,.1,.2,10),bronzeM,0,.38,0);
-      const big=add(new THREE.CylinderGeometry(.19,.24,.6,6),gm,0,.76,0);add(new THREE.ConeGeometry(.19,.4,6),gm,0,1.26,0);
-      [[-.26,.55,.18,-.35],[.25,.5,-.12,.4]].forEach(([x,y,z,r])=>{const s=add(new THREE.CylinderGeometry(.1,.13,.36,6),gm,x,y+.3,z);s.rotation.z=r;const t=add(new THREE.ConeGeometry(.1,.24,6),gm,x+Math.sin(-r)*.28,y+.58,z);t.rotation.z=r;});
-      add(new THREE.TorusGeometry(.26,.035,8,24),goldM,0,.5,0).rotation.x=Math.PI/2;
-    }else if(c===1){                                               // Observatory: an amber gem inside a turning armillary
-      add(new THREE.CylinderGeometry(.07,.12,.55,12),bronzeM,0,.55,0);
-      const sp=new THREE.Group();sp.position.y=1.05;g.add(sp);
-      const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.3,0),gm);gem.scale.y=1.35;gem.castShadow=true;sp.add(gem);
-      [0,1].forEach(i=>{const r=new THREE.Mesh(new THREE.TorusGeometry(.46-i*.06,.028,8,40),goldM);r.rotation.set(i?Math.PI/2:Math.PI/2.6,i?0:0,i?0:0);if(i)r.rotation.y=Math.PI/2.3;r.castShadow=true;sp.add(r);});
-      spinners.push(sp);
-    }else if(c===2){                                               // Archive: a tower of sapphire tiers with gold collars and a spire
-      [[.28,.23,.32,.45],[.22,.17,.3,.8],[.16,.11,.28,1.14]].forEach(([r1,r0,h,y])=>{add(new THREE.CylinderGeometry(r0,r1,h,6),gm,0,y,0);add(new THREE.CylinderGeometry(r1+.03,r1+.03,.045,6),goldM,0,y-h/2,0);});
-      add(new THREE.ConeGeometry(.12,.42,6),gm,0,1.5,0);add(new THREE.SphereGeometry(.045,10,8),goldM,0,1.74,0);
-    }else{                                                         // Vaults: a great ruby held in four bronze claws on a stout pedestal
-      add(new THREE.CylinderGeometry(.24,.32,.36,10),bronzeM,0,.46,0);
-      const gem=add(new THREE.IcosahedronGeometry(.4,0),gm,0,1.0,0);gem.scale.y=1.12;
-      for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4;const cl=add(new THREE.CylinderGeometry(.03,.045,.62,8),goldM,Math.cos(a)*.3,.88,Math.sin(a)*.3);cl.rotation.set(Math.sin(a)*.34,0,-Math.cos(a)*.34);}
-    }
+    add(collarG,goldM,0,.62,0).rotation.x=Math.PI/2;add(cupG,goldM,0,.79,0).rotation.x=Math.PI/2;
+    const gp=new THREE.Group();gp.position.y=1.27;gp.scale.setScalar(1.28);g.add(gp);
+    const gem=new THREE.Mesh(gemGeo(c),gm);gem.castShadow=true;gp.add(gem);spinners.push(gp);
+    for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4,r=CUT[c][2];                          // four slim prongs rising from the cup round the gem's girdle
+      const pr=new THREE.Mesh(new THREE.CylinderGeometry(.018,.03,.46,6),goldM);pr.position.set(Math.cos(a)*(r*.62+.05),1.0,Math.sin(a)*(r*.62+.05));pr.rotation.set(Math.sin(a)*.2,0,-Math.cos(a)*.2);pr.castShadow=true;g.add(pr);}
   }
   const pawns=[[],[],[],[]],hitG=new THREE.SphereGeometry(.85,12,8),hitM=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
   const shieldG=new THREE.SphereGeometry(.82,24,16);
@@ -128,8 +119,8 @@ export function create(o){
       const f=new THREE.Mesh(footG,bronzeM);f.castShadow=true;body.add(f);
       const e=new THREE.Mesh(edgeG,goldM);e.rotation.x=Math.PI/2;e.position.y=.06;body.add(e);
       crown(c,body,gm);
-      const hit=new THREE.Mesh(hitG,hitM);hit.position.y=.7;g.add(hit);
-      const sh=new THREE.Mesh(shieldG,new THREE.MeshBasicMaterial({color:hex(COL[c]),transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));sh.position.y=.62;sh.visible=false;g.add(sh);
+      const hit=new THREE.Mesh(hitG,hitM);hit.position.y=.8;g.add(hit);
+      const sh=new THREE.Mesh(shieldG,new THREE.MeshBasicMaterial({color:hex(COL[c]),transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));sh.position.y=.7;sh.visible=false;g.add(sh);
       g.userData={k,c,body,shield:sh};g.scale.setScalar(PS);scene.add(g);pawns[c].push(g);
     }}
   // the arrow over a figure that may move, and the ring where it would land
@@ -220,7 +211,7 @@ export function create(o){
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
   const faceN=[3,4,1,6,2,5],faceNormal={3:[1,0,0],4:[-1,0,0],1:[0,1,0],6:[0,-1,0],2:[0,0,1],5:[0,0,-1]};
   const dieGeo=(()=>{const g=new THREE.BoxGeometry(.8,.8,.8,5,5,5),pos=g.attributes.position,h=.4-.11,v=new THREE.Vector3(),c=new THREE.Vector3();for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);c.set(Math.max(-h,Math.min(h,v.x)),Math.max(-h,Math.min(h,v.y)),Math.max(-h,Math.min(h,v.z)));v.sub(c);if(v.lengthSq()>0)v.setLength(.11);v.add(c);pos.setXYZ(i,v.x,v.y,v.z);}g.computeVertexNormals();return g;})();
-  const die=new THREE.Mesh(dieGeo,faceN.map(n=>new THREE.MeshStandardMaterial({map:pips(n),roughness:.3,metalness:.5})));die.castShadow=true;die.visible=false;scene.add(die);
+  const die=new THREE.Mesh(dieGeo,faceN.map(n=>new THREE.MeshStandardMaterial({map:pips(n),roughness:.3,metalness:.5})));die.castShadow=true;die.visible=false;die.scale.setScalar(1.17);scene.add(die);
 
   /* ── effects: shockwave rings ── */
   const waves=[];
@@ -235,8 +226,9 @@ export function create(o){
   function fovFor(w,h){return w<h?54:40;}
   function overview(w,h){
     const vf=fovFor(w,h)*Math.PI/180,asp=w/h,t=Math.tan(vf/2),e=77*Math.PI/180;
-    const d=Math.max(10.4/(t*asp),10.4/t*.96)*1.03;
-    wantLook.set(0,0,.6);wantPos.set(0,Math.sin(e)*d,Math.cos(e)*d+.6);
+    // the whole slab (9.5 either side, a little more for the nearer edge and the corner props) must fit across the screen, in either orientation
+    const d=w<h?11.9/(t*asp):Math.max(12.3/t,11.9/(t*asp));
+    const lz=w<h?.6:1.5;wantLook.set(0,0,lz);wantPos.set(0,Math.sin(e)*d,Math.cos(e)*d+lz);
   }
   let size=[w0,h0];
   function resize(){const w=Math.max(100,root.clientWidth),h=Math.max(100,root.clientHeight);if(w===size[0]&&h===size[1])return;size=[w,h];renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=fovFor(w,h);camera.updateProjectionMatrix();}
@@ -289,20 +281,20 @@ export function create(o){
     die.visible=true;
     const q1=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...faceNormal[n]),new THREE.Vector3(0,1,0));
     const ax=new THREE.Vector3(Math.random()-.5,Math.random()*.6,Math.random()-.5).normalize(),ang=Math.PI*(7+Math.random()*3);
-    // the die is thrown from the player's yard onto the table beside the board, on that player's side, so the board stays free
-    const col=c==null?0:c,portrait=size[0]<size[1],sx=(col===0||col===3)?-1:1,sz=(col<2)?-1:1,jit=(Math.random()-.5)*1.6;
-    const tx=portrait?sx*(3.2+Math.random()*1.6):sx*11.1,tz=portrait?sz*11.1:sz*(3.2+Math.random()*1.6),ty=-1.4+.4;
-    const from=yardPad(col,1),fx=wx(from[0]),fz=wz(from[1]),T=1.7,P=[.36,.6,.78,.9];
+    // the die is thrown in from the board edge beside the player's yard and lands on that yard's plate, in the gap between the four pawns:
+    // it stays on the screen, belongs to the player, and leaves the middle of the board and the fields free
+    const col=c==null?0:c,pads=[0,1,2,3].map(k=>yardPad(col,k)),cx=wx((pads[0][0]+pads[3][0])/2),cz=wz((pads[0][1]+pads[3][1])/2),sx=cx<0?-1:1;
+    const jit=(Math.random()-.5)*.3,tx=cx+jit,tz=cz+(Math.random()-.5)*.3,ty=.47,fx=cx+sx*4.9,fz=cz,T=1.7,P=[.36,.6,.78,.9];
     sndDie(P.map(p=>p*T));
     await tween(T,k=>{
       const hz=1-Math.pow(1-Math.min(1,k/.93),2.1);
       let y;
       if(k<P[0]){const u2=k/P[0];y=ty+(3.4-ty)*(1-u2*u2)+.0;}
       else{const seg=[[P[0],P[1],1.15],[P[1],P[2],.5],[P[2],P[3],.17]].find(a=>k<a[1]);y=seg?ty+seg[2]*4*((k-seg[0])/(seg[1]-seg[0]))*(1-(k-seg[0])/(seg[1]-seg[0])):ty;}
-      die.position.set(fx+(tx+jit*.3-fx)*hz,Math.max(ty,y),fz+(tz-fz)*hz);
+      die.position.set(fx+(tx-fx)*hz,Math.max(ty,y),fz+(tz-fz)*hz);
       const e=Math.min(1,k/.9),spin=Math.pow(1-e,1.5)*ang;
       const qs=new THREE.Quaternion().setFromAxisAngle(ax,spin);die.quaternion.copy(qs.multiply(q1));});
-    die.position.set(tx+jit*.3,ty,tz);die.quaternion.copy(q1);
+    die.position.set(tx,ty,tz);die.quaternion.copy(q1);
     await wait(1.0);die.visible=false;
   }
   function pick(ev){
