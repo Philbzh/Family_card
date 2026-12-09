@@ -136,7 +136,7 @@ function posOf(h,rel){
   if(rel<=LAST_TRACK){const t=TRACK[rlField(h.color,rel)];return cellXY(t[0],t[1]);}
   return cellXY(...LANEC[h.color](rel-LAST_TRACK));
 }
-function drawBoard(cv,img){
+function drawBoard(cv,img,bare){
   const g=cv.getContext('2d');
   g.fillStyle='#1a1612';g.fillRect(0,0,BW,BW);g.imageSmoothingQuality='high';
   /* the board is built in code on the exact 15 x 15 grid out of the artist's texture kit (1254 px picture: four corner textures, a stone patch, the compass) */
@@ -171,6 +171,7 @@ function drawBoard(cv,img){
     if(col){g.fillStyle='rgba(255,255,255,.5)';g.beginPath();g.ellipse(x-rad*.32,y-rad*.4,rad*.22,rad*.1,-.6,0,7);g.fill();}   // a small glint on the inlay
     if(star){const sc=Array.isArray(star)?star:null;if(sc)arc(rad-9,0,7,3,rgb(sc,.9,1.45));g.fillStyle=sc?rgb(sc,.95,1.4):'rgba(232,200,114,.85)';g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?8:19;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}g.closePath();g.fill();}
   };
+  if(bare)return;                                                                          // the 3D scene carves its own fields
   TRACK.forEach((c,i)=>disc(c[0],c[1],i%13===12?COL[((i+1)/13)%4]:null,i%13===7?COL[Math.floor(i/13)]:false));
   for(let k=1;k<=5;k++)for(let w=0;w<4;w++){const c=LANEC[w](k);disc(c[0],c[1],COL[w]);}
   YC.forEach((y,i)=>{const [x,yy]=y,c=COL[i];
@@ -230,7 +231,7 @@ const CSS=`
 .rls-view{position:absolute;right:10px;top:10px;z-index:6;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid rgba(212,168,67,.6);background:rgba(8,16,20,.82);color:#e6c36a;font:700 .8rem system-ui,sans-serif;cursor:pointer}
 `;
 const st={root:null,ready:null,img:null,pieces:[[],[],[],[]],all:[],FLD:new Map(),tweens:[],parts:[],busy:false,
-  follow:true,heading:0,bump:0,focus:null,snd:true,fast:false,g:null,onPick:null,choices:[],timeScale:1,shakeT:0,tilt:14,cx:900,cy:900,f:.3,
+  follow:true,heading:0,hdg:0,bump:0,focus:null,snd:true,fast:false,g:null,onPick:null,choices:[],timeScale:1,shakeT:0,tilt:14,cx:900,cy:900,f:.3,
   tgt:{fx:900,fy:900,f:.3,tilt:14,rot:0,persp:2600,sy:0},cur:{fx:900,fy:900,f:.3,tilt:14,rot:0,persp:2600,sy:0},last:0,ac:null,game:0};
 const $q=(sel)=>st.root.querySelector(sel);
 function mk(cls,w,h){const d=document.createElement('div');d.className=cls;if(w)d.style.width=w+'px';if(h)d.style.height=h+'px';st.board.appendChild(d);return d;}
@@ -296,12 +297,13 @@ function fieldsUpdate(dt){
   st.FLD.forEach(f=>{let tgt=0;
     for(const h of st.all)if(h.rel>=0&&!h.moving&&h.on&&Math.abs(h.x-f.x)<10&&Math.abs(h.y-f.y)<10){tgt=1;lightAt(f.x,f.y,h.color,0);}
     f.lit=f.lit>tgt?Math.max(tgt,f.lit-dt*.45):Math.min(tgt,f.lit+dt*3);
-    f.flash=Math.max(0,f.flash-dt*2.6);f.e.style.opacity=f.lit.toFixed(3);
+    f.flash=Math.max(0,f.flash-dt*2.6);if(st.gl){st.gl.field(f.key,f);return;}f.e.style.opacity=f.lit.toFixed(3);
     f.e.style.transform=f.flash>0?'scale('+(1+f.flash*.5).toFixed(3)+')':'';f.e.style.filter=f.flash>0?'brightness('+(1+f.flash*1.4).toFixed(2)+')':'';});
 }
 // the figure pictures are 360x540 shown at 120x180 board pixels; the centre of the base sits 77 percent of the way down
 const SPW=190,SPH=285,SPA=.72;
 function place(h){
+  if(st.gl){st.gl.place(h);return;}
   h.el.style.left=(h.x-SPW/2)+'px';h.el.style.top=(h.y-SPA*SPH)+'px';
   h.el.style.setProperty('--lift',h.lift);
   h.sh.style.left=h.x+'px';h.sh.style.top=(h.y+2)+'px';h.sh.style.transform=`scale(${Math.max(.45,1-h.lift/260)})`;h.sh.style.opacity=Math.max(.3,1-h.lift/200);
@@ -347,6 +349,7 @@ function camFrame(){
 }
 /* sparks and dust in screen space */
 function boardToScreen(x,y,lift=0){
+  if(st.gl)return st.gl.toScreen(x,y,lift);
   const c=st.cur,tr=c.tilt*Math.PI/180,rr=c.rot*Math.PI/180,f=c.f,P=c.persp;
   let dx=x-c.fx,dy=y-c.fy;[dx,dy]=[dx*Math.cos(rr)-dy*Math.sin(rr),dx*Math.sin(rr)+dy*Math.cos(rr)];
   const Y=dy*Math.cos(tr),Z=dy*Math.sin(tr)*f,s=P/(P-Z);
@@ -366,9 +369,10 @@ function loop(now){
   for(let i=st.tweens.length-1;i>=0;i--){const w=st.tweens[i];w.t+=dt;const k=Math.min(1,w.t/w.dur);w.fn(k);if(k>=1){st.tweens.splice(i,1);w.res();}}
   st.all.forEach((h,i)=>{if(!h.on)return;if(!h.moving){h.lift=st.choices.includes(h)?Math.abs(Math.sin(now/180+i))*26:Math.sin(now/420+i)*1.5;}place(h);});
   fieldsUpdate(dt);
+  if(st.gl)st.gl.frame(dt,now);else{
   if(!st.follow||!st.focus)aim('island');
   camFrame();
-  if(st.shakeT>0){st.shakeT-=.016;st.cam.style.transform+=` translate(${(Math.random()-.5)*14}px,${(Math.random()-.5)*14}px)`;}
+  if(st.shakeT>0){st.shakeT-=.016;st.cam.style.transform+=` translate(${(Math.random()-.5)*14}px,${(Math.random()-.5)*14}px)`;}}
   fxFrame(dt);
 }
 
@@ -378,6 +382,7 @@ const DIE_TO={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
 // the die is thrown in the world: from the corner of the player whose turn it is onto the centre compass, about eight tenths of a field wide
 async function roll(n,c){
   st.busy=true;
+  if(st.gl){await st.gl.roll(n,c,{tween,wait,sndDie,burst});st.busy=false;return;}
   const d=$q('.rls-die3'),cube=$q('.rls-cube3'),sh=$q('.rls-dshadow');d.style.display='block';sh.style.display='block';
   const from=c!=null&&YC[c]?[YC[c][0]+rand(-60,60),YC[c][1]+rand(-60,60)]:[900,900],to=[900+rand(-40,40),900+rand(-40,40)];
   const t=DIE_TO[n],sx=(rand(0,1)<.5?-1:1)*(720+rand(0,360)),sy=(rand(0,1)<.5?-1:1)*(720+rand(0,360)),sz=(rand(0,1)<.5?-1:1)*(360+rand(0,360));
@@ -399,10 +404,11 @@ async function hop(h,rel,high=60,dur=.3){
   const a=[h.x,h.y],b=posOf(h,rel);h.moving=true;
   await tween(dur,k=>{h.x=a[0]+(b[0]-a[0])*k;h.y=a[1]+(b[1]-a[1])*k;h.lift=Math.sin(k*Math.PI)*high;});
   h.rel=rel;h.lift=0;h.moving=false;lightAt(h.x,h.y,h.color,1);sndStep(rel);
-  await tween(.12,k=>{h.el.style.transform=`rotateZ(calc(var(--r,0) * -1deg)) rotateX(calc(var(--t) * -1deg)) scaleY(${1-Math.sin(k*Math.PI)*.12}) scaleX(${1+Math.sin(k*Math.PI)*.1})`;});h.el.style.transform='';
+  await tween(.12,k=>{h.sqx=1+Math.sin(k*Math.PI)*.1;h.sqy=1-Math.sin(k*Math.PI)*.12;h.el.style.transform=`rotateZ(calc(var(--r,0) * -1deg)) rotateX(calc(var(--t) * -1deg)) scaleY(${1-Math.sin(k*Math.PI)*.12}) scaleX(${1+Math.sin(k*Math.PI)*.1})`;});h.el.style.transform='';h.sqx=h.sqy=1;
 }
 // a figure is sent home: a shockwave in the attacker's colour, a flash, a punch of the camera, then the flight home
 function impact(x,y,col,big){
+  if(st.gl)st.gl.impact(x,y,col,big);
   const ring=document.createElement('div');ring.className='rls-ring';ring.style.left=x+'px';ring.style.top=y+'px';ring.style.setProperty('--c',col);st.board.appendChild(ring);setTimeout(()=>ring.remove(),1000);
   const fl=$q('.rls-flash');if(fl&&fl.animate&&!st.fast)fl.animate([{opacity:big?.85:.55},{opacity:0}],{duration:520,easing:'ease-out'});
   st.bump=big?1:.6;
@@ -412,8 +418,8 @@ async function knockOff(h,by,rev){
   const acol=WORLD[by!=null?by:h.color].css;impact(h.x,h.y,acol,!!rev);
   st.timeScale=.4;st.shakeT=rev?1:.7;shout(rev?'Revenge!':'Sent home!',rev?'#ffb347':acol);sndKnock();burst(h.x,h.y,40,['#ffd36b','#fff','#ff9a3a'],1.4,60);
   h.moving=true;
-  await tween(1,k=>{h.x=start[0]+dir[0]/len*k*620;h.y=start[1]+dir[1]/len*k*620;h.lift=Math.sin(k*Math.PI*.9)*360;h.el.firstElementChild.style.transform=`rotate(${k*900}deg)`;});
-  st.timeScale=1;h.el.firstElementChild.style.transform='';
+  await tween(1,k=>{h.x=start[0]+dir[0]/len*k*620;h.y=start[1]+dir[1]/len*k*620;h.lift=Math.sin(k*Math.PI*.9)*360;h.spin=k*900;h.el.firstElementChild.style.transform=`rotate(${k*900}deg)`;});
+  st.timeScale=1;h.spin=0;h.el.firstElementChild.style.transform='';
   h.x=home[0];h.y=home[1];
   await tween(.8,k=>{h.lift=(1-ease(k))*420;});
   h.lift=0;h.moving=false;h.rel=-1;burst(h.x,h.y,22,['#fff','#ffe3b0'],.7,10);
@@ -423,23 +429,23 @@ const PW_NAME=['Thorns','Starlight','Summon','Plunder'];
 async function throwBack(v,to,by,rev){
   if(to<0){await knockOff(v,by,rev);return;}
   const a=[v.x,v.y],b=posOf(v,to);v.moving=true;st.shakeT=.45;sndKnock();burst(v.x,v.y,26,['#ffb35a','#fff'],1.1,50);
-  await tween(1,k=>{v.x=a[0]+(b[0]-a[0])*k;v.y=a[1]+(b[1]-a[1])*k;v.lift=Math.sin(k*Math.PI)*320;v.el.firstElementChild.style.transform=`rotate(${k*540}deg)`;});
-  v.el.firstElementChild.style.transform='';v.rel=to;v.lift=0;v.moving=false;lightAt(v.x,v.y,v.color,1);burst(v.x,v.y,16,['#fff','#ffd9a0'],.6,10);tone(220,.3,'sine',.2);
+  await tween(1,k=>{v.x=a[0]+(b[0]-a[0])*k;v.y=a[1]+(b[1]-a[1])*k;v.lift=Math.sin(k*Math.PI)*320;v.spin=k*540;v.el.firstElementChild.style.transform=`rotate(${k*540}deg)`;});
+  v.spin=0;v.el.firstElementChild.style.transform='';v.rel=to;v.lift=0;v.moving=false;lightAt(v.x,v.y,v.color,1);burst(v.x,v.y,16,['#fff','#ffd9a0'],.6,10);tone(220,.3,'sine',.2);
 }
 async function power(r,h){
   const p=r.power,col=WORLD[p.w].css;
   shout(PW_NAME[p.w]+'!',col);burst(h.x,h.y,34,[col,'#fff'],1.1,60);
   sndPower(p.w);
   await wait(.55);
-  if(p.kind==='thorns'){h.el.classList.add('thorns');}
+  if(p.kind==='thorns'){h.shield=true;h.el.classList.add('thorns');}
   else if(p.kind==='summon'){const f=st.pieces[p.c][p.i];await hop(f,0,150,.7);if(p.hit)await knockOff(st.pieces[p.hit.c][p.hit.i],p.c,p.revenge);}
   else if(p.kind==='plunder'){await throwBack(st.pieces[p.c][p.i],p.to,r.c,p.revenge);}
 }
 // a shield glows on a figure until its owner's next turn
-function shields(g){st.all.forEach(h=>{h.el.classList.toggle('thorns',!!(g&&g.sh&&g.sh[h.color]&&g.sh[h.color][h.k]));});}
+function shields(g){st.all.forEach(h=>{h.shield=!!(g&&g.sh&&g.sh[h.color]&&g.sh[h.color][h.k]);h.el.classList.toggle('thorns',h.shield);});}
 /* shows what rlMove just did (the game state already holds the result) */
 // turn the chase view the way the figure is about to walk
-function face(h,to){const dx=to[0]-h.x,dy=to[1]-h.y;if(Math.hypot(dx,dy)>8)st.heading=-Math.atan2(dx,-dy)*180/Math.PI;}
+function face(h,to){const dx=to[0]-h.x,dy=to[1]-h.y;if(Math.hypot(dx,dy)>8)st.hdg=Math.atan2(dx,dy);if(Math.hypot(dx,dy)>8)st.heading=-Math.atan2(dx,-dy)*180/Math.PI;}
 async function move(r){
   const game=st.game;st.busy=true;clearChoices();
   const h=st.pieces[r.c][r.i];st.focus=h;aim('follow',h);
@@ -468,11 +474,11 @@ async function win(c){
   for(let k=0;k<8&&game===st.game;k++){const p=yardPad(c,k%4);burst(p[0],p[1],22,warm,.8,90+k*10);st.bump=.5;await wait(.5);}
 }
 /* the figures that may move get an arrow; tapping one calls back */
-function clearChoices(){st.choices=[];st.all.forEach(h=>{h.arrow.style.display='none';h.target.style.display='none';});}
+function clearChoices(){st.choices=[];st.all.forEach(h=>{h.arrow.style.display='none';h.target.style.display='none';h.tx=null;});}
 function choose(c,moves,cb){
   clearChoices();st.onPick=cb;
   st.choices=moves.map(m=>st.pieces[c][m.i]);
-  moves.forEach(m=>{const h=st.pieces[c][m.i],p=posOf(h,m.to);h.target.style.left=p[0]+'px';h.target.style.top=p[1]+'px';h.target.style.display='block';h.arrow.style.display='block';});
+  moves.forEach(m=>{const h=st.pieces[c][m.i],p=posOf(h,m.to);h.tx=p[0];h.ty=p[1];h.target.style.left=p[0]+'px';h.target.style.top=p[1]+'px';h.target.style.display='block';h.arrow.style.display='block';});
 }
 /* sets every figure to what the game says, at once (a new game, or a screen that has just come back) */
 function sync(g){
@@ -496,7 +502,7 @@ function build(){
   root.querySelector('.rls-view').addEventListener('click',e=>{e.stopPropagation();setFollow(!st.follow);});
   [...TRACK,...[0,1,2,3].flatMap(w=>[1,2,3,4,5].map(k=>LANEC[w](k)))].forEach(([c,r])=>{
     const [x,y]=cellXY(c,r),e=mk('fld',84,84);e.style.left=(x-42)+'px';e.style.top=(y-42)+'px';e.style.opacity=0;
-    st.FLD.set(c+','+r,{e,lit:0,flash:0,col:-1,x,y});});
+    st.FLD.set(c+','+r,{e,lit:0,flash:0,col:-1,x,y,key:c+','+r});});
   /* a landmark of each world stands in its outer corner, upright like the figures, so the board has a skyline from every side */
   [['wilds',160,160,320],['observatory',1640,160,320],['archive',1640,1640,320],['vaults',160,1640,320]].forEach(([n,x,y,w])=>{
     const sh=mk('lmshadow',w*.8,w*.22);sh.style.left=(x-w*.4)+'px';sh.style.top=(y-w*.11)+'px';
@@ -521,7 +527,20 @@ function build(){
   lead.forEach(w=>{const d=document.createElement('div');d.className='rls-bd';d.dataset.w=w;d.style.background=BD[w][1]||'#0a1410';st.strip.appendChild(d);});
   BD.forEach((b,w)=>{const im=new Image();im.onload=()=>{st.strip.querySelectorAll('.rls-bd[data-w="'+w+'"]').forEach(d=>{d.style.backgroundImage='url('+im.src+')';d.style.backgroundSize='100% 100%';});};im.src=A+b[0]+'.webp';});
   setFollow(st.follow);
-  st.ready=new Promise(ok=>{const im=new Image();im.onload=()=>{drawBoard(root.querySelector('.rls-floor'),im);ok();};im.onerror=ok;im.src=A+'hr_tex.webp';});
+  st.ready=new Promise(ok=>{const im=new Image();im.onerror=ok;
+    im.onload=async()=>{
+      drawBoard(root.querySelector('.rls-floor'),im);
+      // the real 3D scene (three.js): if the device cannot run it, the flat stage above carries on
+      if(!/[?&]flat(=|&|$)/.test(location.search)){
+        try{
+          const bare=document.createElement('canvas');bare.width=bare.height=BW;drawBoard(bare,im,true);
+          const m=await import('./realms-gl.js');
+          st.gl=m.create({root,st,A,COL,WORLD,TRACK,LANEC,cellXY,yardPad:(c,k)=>yardPad(c,k),boardCanvas:bare,rand});
+          st.stageEl.style.display='none';st.sky.style.display='none';
+        }catch(e){st.gl=null;try{console.warn('Hidden Realms: 3D scene not available, using the flat stage',e);}catch(_){}}
+      }
+      ok();};
+    im.src=A+'hr_tex.webp';});
   requestAnimationFrame(loop);
 }
 /* puts the stage into `el` (the table screen asks for this after every render) */
@@ -538,5 +557,6 @@ window.RLS={debug:()=>({cur:{...st.cur},tgt:{...st.tgt},heading:st.heading}),mou
   get mounted(){return !!(st.root&&st.root.isConnected);},
   set snd(v){st.snd=!!v;},
   set fast(v){st.fast=!!v;},
-  get follow(){return st.follow;}};
+  get follow(){return st.follow;},
+  get gl(){return st.gl;}};
 })();
