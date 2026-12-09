@@ -41,7 +41,7 @@ export function create(o){
   const foot=new THREE.Mesh(new THREE.BoxGeometry(18.9,.5,18.9),stoneM);foot.position.y=-1.15;foot.castShadow=true;foot.receiveShadow=true;scene.add(foot);
   const tableTex=(()=>{const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');const gr=g.createRadialGradient(256,256,20,256,256,256);gr.addColorStop(0,'#2a2018');gr.addColorStop(.55,'#150f0a');gr.addColorStop(1,'#07090a');g.fillStyle=gr;g.fillRect(0,0,512,512);
     for(let i=0;i<900;i++){g.fillStyle='rgba(255,220,160,'+(Math.random()*.05)+')';g.fillRect(Math.random()*512,Math.random()*512,Math.random()*40+4,1);}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
-  const table=new THREE.Mesh(new THREE.CircleGeometry(48,72),new THREE.MeshStandardMaterial({map:tableTex,color:0x555555,roughness:.8,metalness:.05}));table.rotation.x=-Math.PI/2;table.position.y=-1.4;table.receiveShadow=true;scene.add(table);
+  const table=new THREE.Mesh(new THREE.CircleGeometry(48,72),new THREE.MeshStandardMaterial({map:tableTex,color:0x2c2724,roughness:1,metalness:0,envMapIntensity:0}));table.rotation.x=-Math.PI/2;table.position.y=-1.4;table.receiveShadow=true;scene.add(table);
 
   /* ── the horizon: the four world pictures joined into one panorama on a cylinder, soft at the seams ── */
   const pano=new THREE.CanvasTexture((()=>{const W=4096,H=900,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#06090a';g.fillRect(0,0,W,H);return c;})());
@@ -137,12 +137,80 @@ export function create(o){
   for(let i=0;i<4;i++){const a=new THREE.Mesh(arrowG,new THREE.MeshBasicMaterial({color:0xffffff,fog:false}));a.rotation.x=Math.PI;a.visible=false;scene.add(a);arrows.push(a);
     const t=new THREE.Mesh(new THREE.TorusGeometry(.58,.07,10,44),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,fog:false}));t.rotation.x=Math.PI/2;t.position.y=.16;t.visible=false;scene.add(t);rings.push(t);}
 
-  /* ── landmarks stand upright outside the corners of the slab; they fade when the camera comes close ── */
+  /* ── the four worlds, modelled in 3D in the outer corners of their yards (each built for the top-left corner, then turned) ── */
   const lms=[];
-  [['wilds',-10.6,-10.6,6.2],['observatory',10.6,-10.6,6.2],['archive',10.6,10.6,6.2],['vaults',-10.6,10.6,6.2]].forEach(([n,x,z,w])=>{
-    new THREE.TextureLoader().load(A+'lm_'+n+'.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;const hgt=w*t.image.height/t.image.width;
-      const m=new THREE.Mesh(new THREE.PlaneGeometry(w,hgt),new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.04,fog:true,toneMapped:true,color:0xe8e0d4,depthWrite:false}));
-      m.position.set(x,hgt/2-.2,z);m.renderOrder=2;scene.add(m);lms.push(m);});});
+  const mat=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85,metalness:.05,flatShading:true},o));
+  const glowM=c=>new THREE.MeshBasicMaterial({color:c,fog:false});
+  const M={bark:mat(0x5d3b1e),barkD:mat(0x3f2814),leaf:mat(0x2f8a34,{emissive:0x0a2a0c}),leaf2:mat(0x58a63a,{emissive:0x10300c}),leaf3:mat(0x1f6a2c,{emissive:0x061d09}),rock:mat(0x6c6b62),rockD:mat(0x45443f),moss:mat(0x3e7a2c),
+    stone:mat(0x55545c),stoneB:mat(0x3c4256),copper:new THREE.MeshStandardMaterial({color:0xb9783a,roughness:.34,metalness:.95}),verd:mat(0x3d8f7c,{metalness:.3,roughness:.5}),wood:mat(0x4b2d16,{roughness:.7}),roof:mat(0x2d5f73,{metalness:.25,roughness:.55}),
+    dark:mat(0x2b2623),lava:glowM(0xff6a22),amber:glowM(0xffc15a),teal:glowM(0x5affd2),flame:glowM(0xffa23a),night:mat(0x14161e,{flatShading:false}),paper:mat(0xe9dcc0,{flatShading:false}),
+    coin:new THREE.MeshStandardMaterial({color:0xf0c24a,roughness:.25,metalness:1,flatShading:true})};
+  const ruby=gemMat([200,24,40]);
+  const put=(g,geo,m,x,y,z,o={})=>{const e=new THREE.Mesh(geo,m);e.position.set(x,y,z);if(o.rx)e.rotation.x=o.rx;if(o.ry)e.rotation.y=o.ry;if(o.rz)e.rotation.z=o.rz;if(o.s)e.scale.set(o.s[0],o.s[1],o.s[2]);e.castShadow=o.cast!==false;e.receiveShadow=true;g.add(e);return e;};
+  const rock=(g,x,z,r,m)=>put(g,new THREE.DodecahedronGeometry(r,0),m||M.rock,x,r*.45,z,{ry:x*3.1,s:[1,.7,1.1]});
+  const crystal=(g,x,z,h,m,tilt,ry)=>{const c=new THREE.Group();c.position.set(x,0,z);c.rotation.set(tilt||0,ry||0,(tilt||0)*.6);g.add(c);put(c,new THREE.CylinderGeometry(h*.12,h*.17,h*.7,6),m,0,h*.35,0);put(c,new THREE.ConeGeometry(h*.12,h*.32,6),m,0,h*.86,0);return c;};
+  const books=(g,x,z,n,ry)=>{const cs=[0x7a1f1f,0x1f3f7a,0x2d6b3a,0x6b4a1a,0x4a2a6a];const b=new THREE.Group();b.position.set(x,0,z);b.rotation.y=ry;g.add(b);let y=0;for(let i=0;i<n;i++){const h=.09+((i*7)%3)*.025;put(b,new THREE.BoxGeometry(.62-(i%3)*.06,h,.42),mat(cs[i%5],{roughness:.6}),((i*5)%3-1)*.03,y+h/2,0);y+=h;}return b;};
+  const candle=(g,x,z,h)=>{h=h||.32;put(g,new THREE.CylinderGeometry(.035,.04,h,8),M.paper,x,h/2,z);put(g,new THREE.SphereGeometry(.045,8,6),M.flame,x,h+.05,z,{s:[.8,1.5,.8],cast:false});};
+  const mound=(g,x,z,r,m)=>put(g,new THREE.SphereGeometry(r,16,10,0,Math.PI*2,0,Math.PI/2),m,x,0,z,{s:[1,.45,1]});
+  const flames=[];
+  const world=[
+    function wilds(g){                                              // THE ENCHANTED WILDS: a great gnarled tree, mossy rocks, ferns, glowing mushrooms
+      const T=new THREE.Group();T.position.set(-2.75,0,-2.75);g.add(T);
+      put(T,new THREE.CylinderGeometry(.32,.62,2.2,8),M.bark,0,1.1,0,{rz:.03});
+      for(let i=0;i<6;i++){const a=i*Math.PI/3;put(T,new THREE.CylinderGeometry(.06,.2,.9,6),M.barkD,Math.cos(a)*.55,.28,Math.sin(a)*.55,{rz:Math.cos(a)*.9,rx:-Math.sin(a)*.9});}
+      put(T,new THREE.CylinderGeometry(.16,.3,1.3,7),M.bark,-.35,2.45,.1,{rz:.55});put(T,new THREE.CylinderGeometry(.14,.26,1.2,7),M.bark,.38,2.4,-.1,{rz:-.5});
+      [[0,3.65,0,1.25,M.leaf],[-.95,3.25,.25,.95,M.leaf2],[1.0,3.2,-.2,.98,M.leaf3],[.2,4.25,-.15,.8,M.leaf2],[-.35,3.1,-.9,.8,M.leaf],[.45,3.0,.85,.78,M.leaf3]].forEach(a=>put(T,new THREE.IcosahedronGeometry(a[3],1),a[4],a[0],a[1],a[2]));
+      rock(g,-3.1,-.85,.42);rock(g,-2.7,-1.15,.28,M.rockD);rock(g,-.95,-3.15,.38);rock(g,-1.3,-3.3,.24,M.rockD);
+      mound(g,-3.05,-1.9,.7,M.moss);mound(g,-1.9,-3.1,.55,M.moss);
+      for(let i=0;i<10;i++){const a=i*.62,x=-1.4-Math.cos(a)*1.9,z=-1.4-Math.sin(a+.5)*1.9;if(Math.hypot(x,z)>2.75&&Math.abs(x)<3.2&&Math.abs(z)<3.2)put(g,new THREE.ConeGeometry(.14,.55,5),M.leaf2,x,.27,z,{rz:(i%3-1)*.3,rx:(i%2-.5)*.4});}
+      [[-3.2,-.2,.1],[-.2,-3.2,.08],[-2.1,-2.1,.12]].forEach(a=>{const r=a[2];put(g,new THREE.CylinderGeometry(r*.35,r*.45,r*2.4,7),M.paper,a[0],r*1.2,a[1]);put(g,new THREE.SphereGeometry(r*1.5,10,6,0,Math.PI*2,0,Math.PI/2),M.teal,a[0],r*2.3,a[1],{s:[1,.7,1],cast:false});});
+    },
+    function observatory(g){                                        // THE CELESTIAL OBSERVATORY: a stone tower with a copper dome and a telescope, an armillary sphere, floating stars
+      const T=new THREE.Group();T.position.set(-2.75,0,-2.75);g.add(T);
+      put(T,new THREE.CylinderGeometry(.98,1.12,.35,12),M.stone,0,.17,0);put(T,new THREE.CylinderGeometry(.82,.95,2.5,12),M.stone,0,1.6,0);put(T,new THREE.CylinderGeometry(1.02,.92,.18,12),M.copper,0,2.95,0);
+      for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.4;put(T,new THREE.BoxGeometry(.2,.5,.06),M.amber,Math.cos(a)*.84,1.6+(i%2)*.55,Math.sin(a)*.84,{ry:-a+Math.PI/2,cast:false});}
+      put(T,new THREE.SphereGeometry(.95,24,14,0,Math.PI*2,0,Math.PI/2),M.copper,0,3.03,0);
+      put(T,new THREE.BoxGeometry(.3,.95,.5),M.night,.8,3.5,0,{rz:-.3});
+      put(T,new THREE.CylinderGeometry(.09,.13,1.3,10),M.copper,1.05,3.9,0,{rz:-.95});
+      put(T,new THREE.TorusGeometry(.99,.04,8,36),M.copper,0,3.05,0,{rx:Math.PI/2});
+      const A=new THREE.Group();A.position.set(-.85,0,-3.05);g.add(A);put(A,new THREE.CylinderGeometry(.22,.34,.6,8),M.stoneB,0,.3,0);put(A,new THREE.CylinderGeometry(.08,.12,.55,8),M.copper,0,.85,0);
+      const sp=new THREE.Group();sp.position.y=1.5;A.add(sp);put(sp,new THREE.SphereGeometry(.12,12,8),M.amber,0,0,0,{cast:false});
+      [[.5,0,0],[.44,Math.PI/2,.5],[.38,.8,1.2]].forEach(a=>put(sp,new THREE.TorusGeometry(a[0],.025,8,32),M.copper,0,0,0,{rx:a[1],ry:a[2]}));spinners.push(sp);
+      put(g,new THREE.CylinderGeometry(.34,.4,.45,8),M.stoneB,-3.1,.22,-.9);put(g,new THREE.CylinderGeometry(.06,.06,.55,8),M.copper,-3.1,.7,-.9,{rz:-.5});   // a small telescope on a stone
+      rock(g,-3.15,-1.8,.3,M.stone);rock(g,-1.8,-3.25,.26,M.stoneB);
+      [[-1.2,1.6,-3.3],[-3.2,2.4,-2.0],[-2.0,3.3,-1.0],[-.9,2.6,-2.1]].forEach((a,i)=>{const s=put(g,new THREE.OctahedronGeometry(.09,0),M.amber,a[0],a[1],a[2],{cast:false});s.userData.bob=i;flames.push(s);});
+    },
+    function archive(g){                                            // THE GRAND ARCHIVE: a gothic library tower, a lectern with an open book, stacks of books, candles
+      const T=new THREE.Group();T.position.set(-2.8,0,-2.8);g.add(T);
+      put(T,new THREE.BoxGeometry(1.7,.3,1.7),M.stoneB,0,.15,0);put(T,new THREE.BoxGeometry(1.4,2.2,1.4),M.stoneB,0,1.4,0);
+      for(const [x,z,ry] of [[0,.71,0],[0,-.71,0],[.71,0,Math.PI/2],[-.71,0,Math.PI/2]])for(let r=0;r<2;r++)put(T,new THREE.BoxGeometry(.22,.55,.05),M.amber,x+(x?0:-.3+r*.6)*(x?0:1),1.3+r*.15,z+(z?0:-.3+r*.6)*(z?0:1),{ry,cast:false});
+      [[.72,.72],[-.72,.72],[.72,-.72],[-.72,-.72]].forEach(a=>{put(T,new THREE.CylinderGeometry(.13,.15,2.6,6),M.stone,a[0],1.5,a[1]);put(T,new THREE.ConeGeometry(.17,.45,6),M.roof,a[0],3.0,a[1]);});
+      put(T,new THREE.CylinderGeometry(.05,.7,1.2,4),M.roof,0,3.3,0,{ry:Math.PI/4});put(T,new THREE.ConeGeometry(.13,.7,6),M.verd,0,4.25,0);put(T,new THREE.SphereGeometry(.06,8,6),M.coin,0,4.64,0);
+      const L=new THREE.Group();L.position.set(-.9,0,-3.0);L.rotation.y=.4;g.add(L);put(L,new THREE.CylinderGeometry(.1,.2,.8,6),M.wood,0,.4,0);put(L,new THREE.BoxGeometry(.7,.06,.5),M.wood,0,.86,0,{rx:.35});
+      put(L,new THREE.BoxGeometry(.32,.03,.42),M.paper,-.17,.92,0,{rx:.35,rz:.12});put(L,new THREE.BoxGeometry(.32,.03,.42),M.paper,.17,.92,0,{rx:.35,rz:-.12});
+      books(g,-3.1,-.9,5,.3);books(g,-3.0,-.35,3,-.2);books(g,-1.45,-3.2,4,1.2);books(g,-.8,-3.0,2,.5);
+      candle(g,-3.15,.4);candle(g,-.15,-3.15,.4);candle(g,-2.0,-1.9,.25);
+    },
+    function vaults(g){                                             // THE FORGOTTEN VAULTS: the great door, a chest of coins, red crystals, burning braziers
+      const T=new THREE.Group();T.position.set(-2.8,0,-2.85);g.add(T);
+      put(T,new THREE.BoxGeometry(2.3,.3,1.2),M.dark,0,.15,0);
+      put(T,new THREE.BoxGeometry(.5,2.4,.8),M.dark,-.95,1.45,0);put(T,new THREE.BoxGeometry(.5,2.4,.8),M.dark,.95,1.45,0);
+      const arch=put(T,new THREE.TorusGeometry(.95,.25,8,20,Math.PI),M.dark,0,2.65,0,{});
+      put(T,new THREE.BoxGeometry(1.6,2.3,.2),M.copper,0,1.4,-.05);put(T,new THREE.CylinderGeometry(.3,.3,.06,16),M.coin,0,1.5,.07,{rx:Math.PI/2});
+      for(let i=0;i<4;i++){const a=i*Math.PI/2;put(T,new THREE.BoxGeometry(.05,.6,.05),M.coin,Math.sin(a)*.2*(i%2),1.5+Math.cos(a)*.2*((i+1)%2),.1,{cast:false});}
+      put(T,new THREE.CylinderGeometry(.04,.04,2.2,6),M.coin,0,1.4,.02);
+      const C=new THREE.Group();C.position.set(-.95,0,-3.0);C.rotation.y=.3;g.add(C);put(C,new THREE.BoxGeometry(.8,.4,.5),M.wood,0,.2,0);put(C,new THREE.CylinderGeometry(.25,.25,.8,12,1,false,0,Math.PI),M.wood,0,.4,0,{rz:Math.PI/2,rx:0});put(C,new THREE.BoxGeometry(.06,.45,.52),M.coin,-.25,.22,0);put(C,new THREE.BoxGeometry(.06,.45,.52),M.coin,.25,.22,0);
+      for(let i=0;i<26;i++){const a=i*2.4,r=.1+((i*5)%7)*.06;put(C,new THREE.CylinderGeometry(.09,.09,.03,10),M.coin,.1+Math.cos(a)*r,.42+(i%5)*.02,.1+Math.sin(a)*r*.6,{cast:false});}
+      for(let i=0;i<22;i++){const a=i*2.1,r=.18+((i*3)%6)*.08;put(g,new THREE.CylinderGeometry(.08,.08,.03,10),M.coin,-3.1+Math.cos(a)*r,.02+(i%4)*.025,-.7+Math.sin(a)*r,{cast:false});}
+      crystal(g,-3.15,-1.6,.9,ruby,.12,.4);crystal(g,-2.9,-1.35,.55,ruby,-.2,1.2);crystal(g,-3.25,-1.2,.4,ruby,.3,2);crystal(g,-1.7,-3.2,.75,ruby,-.1,.2);crystal(g,-1.45,-3.0,.45,ruby,.25,.9);
+      [[-3.1,.5],[-.1,-3.2]].forEach(a=>{const B=new THREE.Group();B.position.set(a[0],0,a[1]);g.add(B);put(B,new THREE.CylinderGeometry(.16,.22,.7,8),M.dark,0,.35,0);put(B,new THREE.CylinderGeometry(.3,.16,.22,10),M.copper,0,.8,0);const f=put(B,new THREE.ConeGeometry(.2,.55,8),M.flame,0,1.15,0,{cast:false});f.userData.flame=1;flames.push(f);});
+      rock(g,-2.0,-1.7,.22,M.rockD);rock(g,-3.2,-.1,.26,M.rockD);
+    }
+  ];
+  const wp=[[-4.95,-4.95,0],[4.95,-4.95,-Math.PI/2],[4.95,4.95,Math.PI],[-4.95,4.95,Math.PI/2]];
+  wp.forEach((a,i)=>{const g=new THREE.Group();g.position.set(a[0],0,a[1]);g.rotation.y=a[2];g.scale.y=.74;scene.add(g);world[i](g);});
+  // each world has its own coloured light over its yard
+  [[-4.95,-4.95,0],[4.95,-4.95,1],[4.95,4.95,2],[-4.95,4.95,3]].forEach(a=>{const L=new THREE.PointLight(hex(COL[a[2]]),9,9,1.6);L.position.set(a[0],2.6,a[1]);scene.add(L);});
 
   /* ── the die: a cube of obsidian and gold that tumbles and lands on its number ── */
   function pips(n){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const gr=g.createLinearGradient(0,0,128,128);gr.addColorStop(0,'#1c1812');gr.addColorStop(1,'#0c0a07');g.fillStyle=gr;g.fillRect(0,0,128,128);
@@ -151,7 +219,8 @@ export function create(o){
     g.fillStyle='#f0cf7a';P.forEach(([r,k])=>{g.beginPath();g.arc(22+(k-1)*42+20,22+(r-1)*42+20,n===1?15:10,0,7);g.fill();});
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
   const faceN=[3,4,1,6,2,5],faceNormal={3:[1,0,0],4:[-1,0,0],1:[0,1,0],6:[0,-1,0],2:[0,0,1],5:[0,0,-1]};
-  const die=new THREE.Mesh(new THREE.BoxGeometry(.95,.95,.95),faceN.map(n=>new THREE.MeshStandardMaterial({map:pips(n),roughness:.3,metalness:.5})));die.castShadow=true;die.visible=false;scene.add(die);
+  const dieGeo=(()=>{const g=new THREE.BoxGeometry(.8,.8,.8,5,5,5),pos=g.attributes.position,h=.4-.11,v=new THREE.Vector3(),c=new THREE.Vector3();for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);c.set(Math.max(-h,Math.min(h,v.x)),Math.max(-h,Math.min(h,v.y)),Math.max(-h,Math.min(h,v.z)));v.sub(c);if(v.lengthSq()>0)v.setLength(.11);v.add(c);pos.setXYZ(i,v.x,v.y,v.z);}g.computeVertexNormals();return g;})();
+  const die=new THREE.Mesh(dieGeo,faceN.map(n=>new THREE.MeshStandardMaterial({map:pips(n),roughness:.3,metalness:.5})));die.castShadow=true;die.visible=false;scene.add(die);
 
   /* ── effects: shockwave rings ── */
   const waves=[];
@@ -188,7 +257,7 @@ export function create(o){
     if(st.shakeT>0){st.shakeT-=.016;camera.position.x+=(Math.random()-.5)*.25;camera.position.y+=(Math.random()-.5)*.2;}
     camera.lookAt(camLook);
     // landmarks face the camera and fade when it is close
-    for(const m of lms){m.rotation.y=Math.atan2(camera.position.x-m.position.x,camera.position.z-m.position.z);const dd=Math.hypot(camera.position.x-m.position.x,camera.position.z-m.position.z);m.material.opacity=Math.max(0,Math.min(1,(dd-4)/5))*Math.max(0,Math.min(1,(13-camera.position.y)/3));m.visible=m.material.opacity>.02;}
+    for(const {g,m} of lms){g.quaternion.copy(camera.quaternion);const dd=Math.hypot(camera.position.x-g.position.x,camera.position.z-g.position.z);m.material.opacity=Math.max(0,Math.min(1,(dd-2.5)/4));g.visible=m.material.opacity>.02;}
     // arrows and landing rings
     arrows.forEach(a=>a.visible=false);rings.forEach(r=>r.visible=false);
     st.choices.forEach((h,i)=>{if(i>3)return;const g=pawns[h.color][h.k];arrows[i].visible=true;arrows[i].position.set(g.position.x,1.95+Math.sin(now/200+i)*.14,g.position.z);
@@ -196,6 +265,7 @@ export function create(o){
     // shockwaves
     for(let i=waves.length-1;i>=0;i--){const w=waves[i];w.t+=dt;const k2=w.t/.7;if(k2>=1){scene.remove(w.m);waves.splice(i,1);continue;}w.m.scale.setScalar(1+k2*(w.big?7:5));w.m.material.opacity=.9*(1-k2);}
     spinners.forEach((s,i)=>{s.rotation.y+=dt*.9;});
+    for(const f of flames){const u=f.userData;if(u.flame){f.scale.set(1+Math.sin(now/90+f.position.x*7)*.12,1+Math.sin(now/70+f.position.z*5)*.2,1+Math.sin(now/90)*.12);}else{if(u.y0===undefined)u.y0=f.position.y;f.position.y=u.y0+Math.sin(now/700+u.bob*1.7)*.08;f.rotation.y+=dt;}}
     renderer.render(scene,camera);
     // keep it smooth on a weaker iPad: watch the frame time and ease the resolution down once or twice
     q.n++;q.t+=dt;if(q.n===120){const avg=q.t/q.n;if(avg>.034&&q.step<2){q.step++;pr=q.step===1?Math.min(pr,1.5):1;renderer.setPixelRatio(pr);renderer.setSize(size[0],size[1],false);if(q.step===2){key.shadow.mapSize.set(1024,1024);if(key.shadow.map){key.shadow.map.dispose();key.shadow.map=null;}}}q.n=0;q.t=0;}
@@ -215,19 +285,25 @@ export function create(o){
     g.glow.material.opacity=f.lit*.62+f.flash*.5;g.glow.scale.setScalar(1+f.flash*.5);}
   function toScreen(x,y,lift){const v=new THREE.Vector3(wx(x),(lift||0)*S,wz(y)).project(camera);return[(v.x*.5+.5)*size[0],(-v.y*.5+.5)*size[1]];}
   async function roll(n,c,u){
-    const {tween,wait,sndDie,burst}=u;
+    const {tween,wait,sndDie}=u;
     die.visible=true;
     const q1=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...faceNormal[n]),new THREE.Vector3(0,1,0));
-    const ax=new THREE.Vector3(Math.random()-.5,Math.random(),Math.random()-.5).normalize(),ang=Math.PI*(5+Math.random()*2);
-    const from=c!=null?yardPad(c,1):[900,900],fx=wx(from[0])*.9,fz=wz(from[1])*.9,tx=(Math.random()-.5)*.8,tz=(Math.random()-.5)*.8;
-    sndDie();
-    await tween(1.15,k=>{
-      const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
-      const y=Math.abs(Math.sin(Math.pow(k,.8)*Math.PI*2.7))*(1-k)*2.6+.5;
-      die.position.set(fx+(tx-fx)*e,y,fz+(tz-fz)*e);
-      const qs=new THREE.Quaternion().setFromAxisAngle(ax,(1-e)*ang);die.quaternion.copy(qs.multiply(q1));});
-    die.position.set(tx,.5,tz);die.quaternion.copy(q1);burst(900+tx*100,900+tz*100,10,['#d9c9a0','#fff3d0'],.35,6);
-    await wait(.8);die.visible=false;
+    const ax=new THREE.Vector3(Math.random()-.5,Math.random()*.6,Math.random()-.5).normalize(),ang=Math.PI*(7+Math.random()*3);
+    // the die is thrown from the player's yard onto the table beside the board, on that player's side, so the board stays free
+    const col=c==null?0:c,portrait=size[0]<size[1],sx=(col===0||col===3)?-1:1,sz=(col<2)?-1:1,jit=(Math.random()-.5)*1.6;
+    const tx=portrait?sx*(3.2+Math.random()*1.6):sx*11.1,tz=portrait?sz*11.1:sz*(3.2+Math.random()*1.6),ty=-1.4+.4;
+    const from=yardPad(col,1),fx=wx(from[0]),fz=wz(from[1]),T=1.7,P=[.36,.6,.78,.9];
+    sndDie(P.map(p=>p*T));
+    await tween(T,k=>{
+      const hz=1-Math.pow(1-Math.min(1,k/.93),2.1);
+      let y;
+      if(k<P[0]){const u2=k/P[0];y=ty+(3.4-ty)*(1-u2*u2)+.0;}
+      else{const seg=[[P[0],P[1],1.15],[P[1],P[2],.5],[P[2],P[3],.17]].find(a=>k<a[1]);y=seg?ty+seg[2]*4*((k-seg[0])/(seg[1]-seg[0]))*(1-(k-seg[0])/(seg[1]-seg[0])):ty;}
+      die.position.set(fx+(tx+jit*.3-fx)*hz,Math.max(ty,y),fz+(tz-fz)*hz);
+      const e=Math.min(1,k/.9),spin=Math.pow(1-e,1.5)*ang;
+      const qs=new THREE.Quaternion().setFromAxisAngle(ax,spin);die.quaternion.copy(qs.multiply(q1));});
+    die.position.set(tx+jit*.3,ty,tz);die.quaternion.copy(q1);
+    await wait(1.0);die.visible=false;
   }
   function pick(ev){
     if(!st.choices.length||!st.onPick)return;

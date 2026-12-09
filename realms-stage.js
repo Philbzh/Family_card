@@ -257,11 +257,13 @@ function sndStep(k=0){
   bp.type='bandpass';bp.frequency.value=1900+k*40+rand(-120,120);bp.Q.value=4;env(g,t,.002,.07,.5);n.connect(bp).connect(g);out(g,.3);n.start(t);
   const o=ac.createOscillator(),g2=ac.createGain();o.type='sine';o.frequency.setValueAtTime(190,t);o.frequency.exponentialRampToValueAtTime(110,t+.09);env(g2,t,.003,.09,.35);o.connect(g2);out(g2,.25);o.start(t);o.stop(t+.15);
 }
-// a heavy die on stone: a handful of knocks that space out, then a low settle
-function sndDie(){
+// a die on wood: a few soft hollow knocks that get quieter, no hiss (the times come from the 3D throw)
+function sndDie(times){
   if(!st.snd)return;const ac=ctx();if(!ac)return;const t0=ac.currentTime;
-  [0,.16,.3,.41,.5,.57,.62].forEach((dt,i)=>{const n=noise(ac,.09),bp=ac.createBiquadFilter(),g=ac.createGain();bp.type='bandpass';bp.frequency.value=900+rand(0,500);bp.Q.value=2.5;env(g,t0+dt,.002,.08,.5*(1-i*.08));n.connect(bp).connect(g);out(g,.35);n.start(t0+dt);});
-  const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(150,t0+.62);o.frequency.exponentialRampToValueAtTime(70,t0+.85);env(g,t0+.62,.004,.3,.5);o.connect(g);out(g,.4);o.start(t0+.62);o.stop(t0+1);
+  const hits=times&&times.length?times:[.2,.45,.62,.74];
+  hits.forEach((dt,i)=>{const v=.42*Math.pow(.55,i);
+    const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(250-i*14,t0+dt);o.frequency.exponentialRampToValueAtTime(100,t0+dt+.07);env(g,t0+dt,.002,.1,v);o.connect(g);out(g,.16);o.start(t0+dt);o.stop(t0+dt+.16);
+    const o2=ac.createOscillator(),g2=ac.createGain();o2.type='triangle';o2.frequency.setValueAtTime(780,t0+dt);o2.frequency.exponentialRampToValueAtTime(430,t0+dt+.03);env(g2,t0+dt,.001,.035,v*.25);o2.connect(g2);out(g2,.08);o2.start(t0+dt);o2.stop(t0+dt+.08);});
 }
 // a figure thrown home: a deep stone thud, a glass ring, air
 function sndKnock(){
