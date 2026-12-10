@@ -233,6 +233,9 @@ export function create(o){
   // places a building at its corner, turned to face the viewer and a little inward; the near ones are kept lower so they hide nothing
   function plot(g,i){const T=new THREE.Group(),left=i===0||i===3,near=i>1;T.position.set(near?-2.35:-2.75,0,near?-2.2:-2.75);T.rotation.y=(left?.28:-.28)-wp[i][2];if(near)T.scale.set(.98,1.1,.98);else T.scale.set(1.2,1.3,1.2);g.add(T);return T;}
 
+  // the two near buildings lean back a little, so that from the high view their fronts show and not just their roofs
+  function lean(T){const P=new THREE.Group(),B=new THREE.Group();P.position.z=.35;P.rotation.x=-.36;B.position.z=-.35;P.add(B);T.add(P);return B;}
+
   function observatory(g){                                          // THE CELESTIAL OBSERVATORY
     const T=plot(g,1),ms=stoneMat(masonry('#5a5560','#1d1a22',21)),md=stoneMat(masonry('#6a5240','#241a12',8)),dome=new THREE.MeshStandardMaterial({map:plates,bumpMap:plates,bumpScale:2,roughness:.38,metalness:.8});
     cyl(T,ms,1.04,1.12,.22,0,.11,0,24);cyl(T,ms,.86,.92,1.45,0,.94,0,24);
@@ -259,16 +262,17 @@ export function create(o){
 
   function archive(g){                                              // THE GRAND ARCHIVE
     const T=plot(g,2),ms=stoneMat(masonry('#5d5a66','#201d28',31)),trim=stoneMat(masonry('#8a7458','#3a2c1c',12)),roof=new THREE.MeshStandardMaterial({map:slate,bumpMap:slate,bumpScale:2,roughness:.55,metalness:.25});
-    const spire=(x,y,z,r,h)=>{put(T,new THREE.ConeGeometry(r,h,4),roof,x,y+h/2,z,{ry:Math.PI/4});cyl(T,brass,.008,.024,.26,x,y+h+.1,z,6);put(T,new THREE.SphereGeometry(.035,8,6),brass,x,y+h+.02,z);};
-    const tower=(x,z,w,h)=>{box(T,ms,w+.1,.18,w+.1,x,.09,z);box(T,ms,w,h,w,x,.18+h/2,z);
-      [h*.42,h*.99].forEach(y=>box(T,trim,w+.09,.07,w+.09,x,.18+y,z));
-      [[1,1],[-1,1],[1,-1],[-1,-1]].forEach(([sx,sz])=>{cyl(T,trim,.055,.07,h+.1,x+sx*w/2,.2+h/2,z+sz*w/2,8);put(T,new THREE.ConeGeometry(.08,.3,6),roof,x+sx*w/2,.4+h,z+sz*w/2);});
-      [0,Math.PI/2,-Math.PI/2,Math.PI].forEach(a=>{wins(T,x,.18+h*.21,z,w/2+.006,w*.34,h*.3,[a]);wins(T,x,.18+h*.7,z,w/2+.006,w*.34,h*.34,[a]);
-        put(T,new THREE.ConeGeometry(w*.26,w*.3,4),trim,x+Math.sin(a)*w/2,.22+h+w*.15,z+Math.cos(a)*w/2,{ry:Math.PI/4+a,s:[1,1,.35]});});
+    const B=lean(T);
+    const spire=(x,y,z,r,h)=>{put(B,new THREE.ConeGeometry(r,h,4),roof,x,y+h/2,z,{ry:Math.PI/4});cyl(B,brass,.008,.024,.26,x,y+h+.1,z,6);put(B,new THREE.SphereGeometry(.035,8,6),brass,x,y+h+.02,z);};
+    const tower=(x,z,w,h)=>{box(B,ms,w+.1,.18,w+.1,x,.09,z);box(B,ms,w,h,w,x,.18+h/2,z);
+      [h*.42,h*.99].forEach(y=>box(B,trim,w+.09,.07,w+.09,x,.18+y,z));
+      [[1,1],[-1,1],[1,-1],[-1,-1]].forEach(([sx,sz])=>{cyl(B,trim,.055,.07,h+.1,x+sx*w/2,.2+h/2,z+sz*w/2,8);put(B,new THREE.ConeGeometry(.08,.3,6),roof,x+sx*w/2,.4+h,z+sz*w/2);});
+      [0,Math.PI/2,-Math.PI/2,Math.PI].forEach(a=>{wins(B,x,.18+h*.21,z,w/2+.006,w*.34,h*.3,[a]);wins(B,x,.18+h*.7,z,w/2+.006,w*.34,h*.34,[a]);
+        put(B,new THREE.ConeGeometry(w*.26,w*.3,4),trim,x+Math.sin(a)*w/2,.22+h+w*.15,z+Math.cos(a)*w/2,{ry:Math.PI/4+a,s:[1,1,.35]});});
       spire(x,.2+h,z,w*.68,w*1.35);};
     tower(0,-.35,.82,2.35);tower(-.98,.05,.56,1.55);tower(.98,.05,.56,1.55);
-    box(T,ms,1.5,1.0,.5,0,.68,0);box(T,trim,1.56,.07,.56,0,1.2,0);put(T,new THREE.CylinderGeometry(.36,.36,1.5,3),roof,0,1.38,0,{rz:Math.PI/2,rx:-Math.PI/2});
-    wins(T,0,.72,0,.262,.42,.85,[0]);[-.5,.5].forEach(x=>win(T,x,.62,.262,.2,.5,0));[-.72,-.45,.45,.72].forEach(x=>{cyl(T,trim,.025,.035,.9,x,1.3,.27,6);put(T,new THREE.ConeGeometry(.05,.2,6),roof,x,1.85,.27);});
+    box(B,ms,1.5,1.0,.5,0,.68,0);box(B,trim,1.56,.07,.56,0,1.2,0);put(B,new THREE.CylinderGeometry(.36,.36,1.5,3),roof,0,1.38,0,{rz:Math.PI/2,rx:-Math.PI/2});
+    wins(B,0,.72,0,.262,.42,.85,[0]);[-.5,.5].forEach(x=>win(B,x,.62,.262,.2,.5,0));[-.72,-.45,.45,.72].forEach(x=>{cyl(B,trim,.025,.035,.9,x,1.3,.27,6);put(B,new THREE.ConeGeometry(.05,.2,6),roof,x,1.85,.27);});
     const L=new THREE.Group();L.position.set(0,0,.95);T.add(L);const wood=new THREE.MeshStandardMaterial({color:0x5a3517,roughness:.6,metalness:.15});
     box(L,wood,.62,.1,.46,0,.05,0);box(L,wood,.46,.42,.34,0,.31,0);box(L,brass,.5,.04,.38,0,.52,0);box(L,brass,.06,.3,.02,0,.31,.18);box(L,wood,.7,.07,.5,0,.6,.02,{rx:.42});
     const page=canvasTex(128,160,c=>{c.fillStyle='#f1e2bd';c.fillRect(0,0,128,160);c.strokeStyle='#8a6a3a';c.lineWidth=2;for(let y=18;y<146;y+=9){c.beginPath();c.moveTo(14,y);c.lineTo(114-(y%27),y);c.stroke();}c.fillStyle='#8a2a1a';c.fillRect(14,14,16,18);});
@@ -283,13 +287,15 @@ export function create(o){
 
   function vaults(g){                                               // THE FORGOTTEN VAULTS
     const T=plot(g,3),ms=stoneMat(masonry('#4a3a38','#1a100e',41)),trim=stoneMat(masonry('#6e4c30','#2a1a0e',17));
+    T.position.z-=.3;T.position.x-=.1;T.scale.multiplyScalar(.9);                  // a little smaller and further out: the pawns in front stay clear
+    const B=lean(T);
     [0,1,2].forEach(i=>box(T,ms,2.6-i*.25,.09,.9-i*.18,0,.045+i*.09,.1+i*.02));
-    [-1,1].forEach(sd=>{box(T,ms,.5,2.15,.62,sd*.98,1.34,-.12);box(T,trim,.62,.24,.74,sd*.98,.39,-.12);box(T,trim,.64,.14,.76,sd*.98,2.3,-.12);box(T,ms,.42,.5,.5,sd*.98,2.62,-.12);box(T,trim,.52,.1,.6,sd*.98,2.9,-.12);put(T,new THREE.ConeGeometry(.2,.28,4),trim,sd*.98,3.09,-.12,{ry:Math.PI/4});
-      win(T,sd*.98,2.62,.135,.16,.34,0);cyl(T,trim,.1,.11,1.75,sd*.72,1.28,.22,14);cyl(T,brass,.14,.1,.14,sd*.72,2.2,.22,14);cyl(T,brass,.11,.15,.12,sd*.72,.45,.22,14);
-      [.8,1.7].forEach(y=>put(T,new THREE.TorusGeometry(.108,.018,6,20),brass,sd*.72,y,.22,{rx:Math.PI/2}));});
-    for(let i=0;i<=10;i++){const a=i*Math.PI/10;box(T,i%2?ms:trim,.3,.38,.6,Math.cos(a)*.86,2.0+Math.sin(a)*.86,-.12,{rz:a-Math.PI/2});}
-    put(T,new THREE.TorusGeometry(.68,.045,8,40,Math.PI),brass,0,2.0,.2);put(T,new THREE.TorusGeometry(1.06,.03,8,48,Math.PI),brass,0,2.0,.19);
-    box(T,trim,.5,.46,.66,0,3.15,-.12);put(T,new THREE.TorusGeometry(.12,.025,6,4),brass,0,3.17,.23);put(T,new THREE.ConeGeometry(.3,.26,4),ms,0,3.51,-.12,{ry:Math.PI/4});
+    [-1,1].forEach(sd=>{box(B,ms,.5,2.15,.62,sd*.98,1.34,-.12);box(B,trim,.62,.24,.74,sd*.98,.39,-.12);box(B,trim,.64,.14,.76,sd*.98,2.3,-.12);box(B,ms,.42,.5,.5,sd*.98,2.62,-.12);box(B,trim,.52,.1,.6,sd*.98,2.9,-.12);put(B,new THREE.ConeGeometry(.2,.28,4),trim,sd*.98,3.09,-.12,{ry:Math.PI/4});
+      win(B,sd*.98,2.62,.135,.16,.34,0);cyl(B,trim,.1,.11,1.75,sd*.72,1.28,.22,14);cyl(B,brass,.14,.1,.14,sd*.72,2.2,.22,14);cyl(B,brass,.11,.15,.12,sd*.72,.45,.22,14);
+      [.8,1.7].forEach(y=>put(B,new THREE.TorusGeometry(.108,.018,6,20),brass,sd*.72,y,.22,{rx:Math.PI/2}));});
+    for(let i=0;i<=10;i++){const a=i*Math.PI/10;box(B,i%2?ms:trim,.3,.38,.6,Math.cos(a)*.86,2.0+Math.sin(a)*.86,-.12,{rz:a-Math.PI/2});}
+    put(B,new THREE.TorusGeometry(.68,.045,8,40,Math.PI),brass,0,2.0,.2);put(B,new THREE.TorusGeometry(1.06,.03,8,48,Math.PI),brass,0,2.0,.19);
+    box(B,trim,.5,.46,.66,0,3.15,-.12);put(B,new THREE.TorusGeometry(.12,.025,6,4),brass,0,3.17,.23);put(B,new THREE.ConeGeometry(.3,.26,4),ms,0,3.51,-.12,{ry:Math.PI/4});
     const door=(emit)=>canvasTex(256,512,c=>{c.clearRect(0,0,256,512);c.beginPath();c.moveTo(4,512);c.lineTo(4,128);c.arc(128,128,124,Math.PI,0);c.lineTo(252,512);c.closePath();c.save();c.clip();
       c.fillStyle=emit?'#000':'#3a251a';c.fillRect(0,0,256,512);if(!emit){const R=seeded(9);for(let i=0;i<1400;i++){c.fillStyle=R()<.5?'rgba(0,0,0,.35)':'rgba(180,110,60,.2)';c.fillRect(R()*256,R()*512,3,6);}}
       c.strokeStyle=emit?'#4a2c08':'#c99642';c.lineWidth=3;for(let i=0;i<16;i++){c.beginPath();c.moveTo(128,240);c.lineTo(128+Math.cos(i*Math.PI/8)*420,240+Math.sin(i*Math.PI/8)*420);c.stroke();}
@@ -297,8 +303,8 @@ export function create(o){
       c.lineWidth=9;c.strokeStyle=emit?'#7a4a10':'#e0b255';c.beginPath();c.moveTo(128,0);c.lineTo(128,512);c.moveTo(4,240);c.lineTo(252,240);c.stroke();c.beginPath();c.arc(128,240,46,0,7);c.stroke();c.lineWidth=5;c.beginPath();c.arc(128,240,30,0,7);c.stroke();
       for(let i=0;i<8;i++){c.beginPath();c.moveTo(128,240);c.lineTo(128+Math.cos(i*Math.PI/4)*30,240+Math.sin(i*Math.PI/4)*30);c.stroke();}
       const l=c.createRadialGradient(128,512,4,128,512,170);l.addColorStop(0,emit?'#ffb050':'rgba(255,170,70,.9)');l.addColorStop(1,'rgba(255,120,20,0)');c.fillStyle=l;c.fillRect(0,300,256,212);c.restore();});
-    const face=door(false);put(T,new THREE.PlaneGeometry(1.34,2.4),new THREE.MeshStandardMaterial({map:face,bumpMap:face,bumpScale:3,alphaTest:.5,roughness:.45,metalness:.6,emissive:0xffffff,emissiveMap:door(true),emissiveIntensity:1.2}),0,1.47,.04,{cast:false});
-    box(T,M.dark,1.5,2.3,.1,0,1.4,-.12);const gl=halo('#ff8a2a',1.5,.45);gl.position.set(0,.42,.35);T.add(gl);
+    const face=door(false);put(B,new THREE.PlaneGeometry(1.34,2.4),new THREE.MeshStandardMaterial({map:face,bumpMap:face,bumpScale:3,alphaTest:.5,roughness:.45,metalness:.6,emissive:0xffffff,emissiveMap:door(true),emissiveIntensity:1.2}),0,1.47,.04,{cast:false});
+    box(B,M.dark,1.5,2.3,.1,0,1.4,-.12);const gl=halo('#ff8a2a',1.5,.45);gl.position.set(0,.42,.35);B.add(gl);
     crystal(T,-1.42,.4,.85,ruby,.18,.4);crystal(T,-1.25,.62,.55,ruby,-.22,1.2);crystal(T,-1.55,.62,.4,ruby,.35,2);crystal(T,1.42,.42,.7,ruby,-.18,.2);crystal(T,1.28,.66,.45,ruby,.25,.9);
     const grey=stoneMat(masonry('#5a4a42','#2a1e18',6));[[-1.2,.85,.2],[1.15,.9,.18],[1.6,.15,.22],[-1.65,.05,.2]].forEach((a,i)=>stone(T,a[0],a[1],a[2],grey,i+6.3));
     bush(T,-1.5,.2,.22,71);bush(T,1.55,.4,.22,72);
