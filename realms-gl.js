@@ -17,9 +17,10 @@ export function create(o){
   const cv=renderer.domElement;cv.className='rls-gl';cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation';
   root.insertBefore(cv,root.firstChild);
   const vig=document.createElement('div');vig.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 78% 70% at 50% 46%,rgba(0,0,0,0) 55%,rgba(3,5,8,.62) 100%)';root.insertBefore(vig,cv.nextSibling);
-  let pr=Math.min(window.devicePixelRatio||1,2);
+  const lite=(navigator.maxTouchPoints||0)>1;                 // tablets and phones: fewer pixels and fewer lamps
+  let pr=Math.min(window.devicePixelRatio||1,lite?1.5:2);
   renderer.setPixelRatio(pr);renderer.setSize(w0,h0,false);
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;   // shadows are redrawn only when something moves
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x05080a);scene.fog=new THREE.Fog(0x06090a,22,62);
   const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=.6;
@@ -72,25 +73,27 @@ export function create(o){
   const fields=new Map();
   const wellG=new THREE.CylinderGeometry(.455,.49,.1,40),ringG=new THREE.TorusGeometry(.5,.052,10,48),glowG=new THREE.CircleGeometry(.66,40),inlayG=new THREE.SphereGeometry(.42,28,12,0,Math.PI*2,0,Math.PI/2);
   const wellM=new THREE.MeshStandardMaterial({color:0x2a2521,roughness:.8,metalness:.1});
+  const floor=new THREE.Group();scene.add(floor);
+  const shared=new Map(),share=(key,make)=>{let m=shared.get(key);if(!m)shared.set(key,m=make());return m;};
   function addField(c,r,col,star){
     const [x,y]=cellXY(c,r),X=wx(x),Z=wz(y),grp=new THREE.Group();grp.position.set(X,0,Z);
     const well=new THREE.Mesh(wellG,wellM);well.position.y=.05;well.receiveShadow=true;grp.add(well);
     const ring=new THREE.Mesh(ringG,goldM);ring.rotation.x=Math.PI/2;ring.position.y=.105;ring.castShadow=true;grp.add(ring);
-    if(col){const gm=new THREE.MeshPhysicalMaterial({color:hex(col).multiplyScalar(.85),roughness:.12,metalness:.15,clearcoat:1,clearcoatRoughness:.06,emissive:hex(col),emissiveIntensity:.22,envMapIntensity:1.2});
+    if(col){const gm=share('g'+col,()=>new THREE.MeshPhysicalMaterial({color:hex(col).multiplyScalar(.85),roughness:.12,metalness:.15,clearcoat:1,clearcoatRoughness:.06,emissive:hex(col),emissiveIntensity:.22,envMapIntensity:1.2}));
       const gem=new THREE.Mesh(inlayG,gm);gem.scale.y=.32;gem.position.y=.1;gem.castShadow=true;grp.add(gem);}
     if(star){const sh=new THREE.Shape();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?.11:.27;sh[k?'lineTo':'moveTo'](Math.cos(a)*rr,Math.sin(a)*rr);}
       const sc=Array.isArray(star)?hex(star):new THREE.Color(0xe8c872);
-      const sm=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshStandardMaterial({color:sc,emissive:sc,emissiveIntensity:.9,roughness:.35,metalness:.4}));sm.rotation.x=-Math.PI/2;sm.position.y=.112;grp.add(sm);}
-    const glow=new THREE.Mesh(glowG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));glow.rotation.x=-Math.PI/2;glow.position.y=.14;grp.add(glow);
-    scene.add(grp);fields.set(c+','+r,{glow,col:-1});
+      const sm=new THREE.Mesh(new THREE.ShapeGeometry(sh),share('s'+sc.getHex(),()=>new THREE.MeshStandardMaterial({color:sc,emissive:sc,emissiveIntensity:.9,roughness:.35,metalness:.4})));sm.rotation.x=-Math.PI/2;sm.position.y=.112;grp.add(sm);}
+    const glow=new THREE.Mesh(glowG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));glow.rotation.x=-Math.PI/2;glow.position.set(X,.14,Z);glow.visible=false;scene.add(glow);
+    floor.add(grp);fields.set(c+','+r,{glow,col:-1});
   }
   TRACK.forEach((cr,i)=>addField(cr[0],cr[1],i%13===12?COL[((i+1)/13)%4]:null,i%13===7?COL[Math.floor(i/13)]:false));
   for(let k=1;k<=5;k++)for(let w=0;w<4;w++){const cr=LANEC[w](k);addField(cr[0],cr[1],COL[w],false);}
   // the four yards: a gem-coloured ring at each of the four sockets
   for(let c=0;c<4;c++)for(let k=0;k<4;k++){const [x,y]=yardPad(c,k);
-    const t=new THREE.Mesh(new THREE.TorusGeometry(.5,.06,10,44),new THREE.MeshStandardMaterial({color:hex(COL[c]),roughness:.35,metalness:.6,emissive:hex(COL[c]),emissiveIntensity:.3}));
-    t.rotation.x=Math.PI/2;t.position.set(wx(x),.04,wz(y));t.receiveShadow=true;scene.add(t);
-    const d=new THREE.Mesh(new THREE.CylinderGeometry(.44,.46,.05,32),wellM);d.position.set(wx(x),.025,wz(y));d.receiveShadow=true;scene.add(d);}
+    const t=new THREE.Mesh(new THREE.TorusGeometry(.5,.06,10,44),share('y'+c,()=>new THREE.MeshStandardMaterial({color:hex(COL[c]),roughness:.35,metalness:.6,emissive:hex(COL[c]),emissiveIntensity:.3})));
+    t.rotation.x=Math.PI/2;t.position.set(wx(x),.04,wz(y));t.receiveShadow=true;floor.add(t);
+    const d=new THREE.Mesh(new THREE.CylinderGeometry(.44,.46,.05,32),wellM);d.position.set(wx(x),.025,wz(y));d.receiveShadow=true;floor.add(d);}
 
   /* ── the pawns: one bronze plinth and a different crown for each world ── */
   // one elegant turned piece for everybody (bronze foot, slim waist, gold collar, a cup), with a cut gem in four gold prongs; the cut of the gem is the world's own
@@ -123,7 +126,7 @@ export function create(o){
       const f=new THREE.Mesh(footG,bronzeM);f.castShadow=true;body.add(f);
       const e=new THREE.Mesh(edgeG,goldM);e.rotation.x=Math.PI/2;e.position.y=.06;body.add(e);
       crown(c,body,gm);
-      const hit=new THREE.Mesh(hitG,hitM);hit.position.y=.8;g.add(hit);
+      const hit=new THREE.Mesh(hitG,hitM);hit.visible=false;hit.position.y=.8;g.add(hit);
       const sh=new THREE.Mesh(shieldG,new THREE.MeshBasicMaterial({color:hex(COL[c]),transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));sh.position.y=.7;sh.visible=false;g.add(sh);
       g.userData={k,c,body,shield:sh};g.scale.setScalar(PS);scene.add(g);pawns[c].push(g);
     }}
@@ -194,7 +197,7 @@ export function create(o){
       const col=deepG.clone().lerp(lime,high).lerp(gold,warm);
       leaves[(i+ci)%2].push([x,y,z,.3+R()*.17,-1.15+(R()-.5)*1.3,(R()-.5)*1.2,R()*6.28,col]);}});
     foliage(T,leafSpray(3),leaves[0],1);foliage(T,leafSpray(29),leaves[1],1);
-    const sun=new THREE.PointLight(0xffa640,7,5.5,1.6);sun.position.set(-1.9,2.5,.9);T.add(sun);                 // the golden glow on the trunk and the sunny side
+    const sun=new THREE.PointLight(0xffa640,7,5.5,1.6);sun.position.set(-1.9,2.5,.9);if(!lite)T.add(sun);                 // the golden glow on the trunk and the sunny side
     // ivy climbing the trunk
     const ivy=[];for(let i=0;i<260;i++){const t=R(),y=.15+t*2.3,a=1.2+t*4.2+(R()-.5)*.8,r=.52-.14*Math.min(1,t*1.8)+R()*.04;ivy.push([Math.cos(a)*r,y,Math.sin(a)*r,.13+R()*.08,(R()-.5)*.8,-a+Math.PI/2+(R()-.5),R()*6.28,lime.clone().lerp(deepG,R())]);}
     foliage(T,leafSpray(41),ivy,1);
@@ -320,8 +323,10 @@ export function create(o){
       const m=new THREE.Mesh(g,b.mat);m.castShadow=b.cast;m.receiveShadow=true;root.add(m);});
   }
   lands.forEach(bake);
+  bake(floor);pawns.forEach(c=>c.forEach(g=>bake(g.userData.body)));
+  if(lite)scene.add(new THREE.HemisphereLight(0xffe6c0,0x3a2a18,.28));       // stands in for the five small lamps
   // each world has its own coloured light over its yard
-  [[-4.95,-4.95,0],[4.95,-4.95,1],[4.95,4.95,2],[-4.95,4.95,3]].forEach(a=>{const L=new THREE.PointLight(hex(COL[a[2]]),16,10,1.6);L.position.set(a[0],2.6,a[1]);scene.add(L);});
+  [[-4.95,-4.95,0],[4.95,-4.95,1],[4.95,4.95,2],[-4.95,4.95,3]].forEach(a=>{const L=new THREE.PointLight(hex(COL[a[2]]),16,10,1.6);L.position.set(a[0],2.6,a[1]);if(!lite)scene.add(L);});
 
   /* ── the die: a cube of obsidian and gold that tumbles and lands on its number ── */
   function pips(n){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const gr=g.createLinearGradient(0,0,128,128);gr.addColorStop(0,'#1c1812');gr.addColorStop(1,'#0c0a07');g.fillStyle=gr;g.fillRect(0,0,128,128);
@@ -410,11 +415,15 @@ export function create(o){
     for(let i=waves.length-1;i>=0;i--){const w=waves[i];w.t+=dt;const k2=w.t/.7;if(k2>=1){scene.remove(w.m);waves.splice(i,1);continue;}w.m.scale.setScalar(1+k2*(w.big?7:5));w.m.material.opacity=.9*(1-k2);}
     spinners.forEach((s,i)=>{s.rotation.y+=dt*.9;});
     for(const f of flames){const u=f.userData;if(u.flame){f.scale.set(1+Math.sin(now/90+f.position.x*7)*.12,1+Math.sin(now/70+f.position.z*5)*.2,1+Math.sin(now/90)*.12);}else{if(u.y0===undefined)u.y0=f.position.y;f.position.y=u.y0+Math.sin(now/700+u.bob*1.7)*.08;f.rotation.y+=dt;}}
+    let sig=st.tweens.length||die.visible?now:0;
+    if(!sig){for(const c of pawns)for(const g of c)sig+=g.visible?g.position.x*3.1+g.position.z*7.7+1:0;for(const g of lands)sig+=g.visible?1000:0;}
+    if(sig!==shadowSig||shadowWarm>0){shadowSig=sig;shadowWarm--;renderer.shadowMap.needsUpdate=true;}
     renderer.render(scene,camera);
     // keep it smooth on a weaker iPad: watch the frame time and ease the resolution down once or twice
-    q.n++;q.t+=dt;if(q.n===120){const avg=q.t/q.n;if(avg>.034&&q.step<2){q.step++;pr=q.step===1?Math.min(pr,1.5):1;renderer.setPixelRatio(pr);renderer.setSize(size[0],size[1],false);if(q.step===2){key.shadow.mapSize.set(1024,1024);if(key.shadow.map){key.shadow.map.dispose();key.shadow.map=null;}}}q.n=0;q.t=0;}
+    q.n++;q.t+=dt;if(q.n===120){const avg=q.t/q.n;if(avg>.034&&q.step<2){q.step++;pr=q.step===1?Math.min(pr,1.5):1;renderer.setPixelRatio(pr);renderer.setSize(size[0],size[1],false);if(q.step===2){key.shadow.mapSize.set(1024,1024);if(key.shadow.map){key.shadow.map.dispose();key.shadow.map=null;shadowWarm=2;}}}q.n=0;q.t=0;}
   }
   const q={n:0,t:0,step:0};
+  let shadowSig=NaN,shadowWarm=20;
 
   /* ── the stage calls these ── */
   function place(h){
@@ -426,7 +435,7 @@ export function create(o){
   }
   const hdgOf=h=>(h.k*1.3+h.color);
   function field(key,f){const g=fields.get(key);if(!g)return;if(g.col!==f.col&&f.col>=0){g.col=f.col;g.glow.material.color.set(hex(COL[f.col]).multiplyScalar(1.1));}
-    g.glow.material.opacity=f.lit*.62+f.flash*.5;g.glow.scale.setScalar(1+f.flash*.5);}
+    g.glow.material.opacity=f.lit*.62+f.flash*.5;g.glow.visible=g.glow.material.opacity>.004;g.glow.scale.setScalar(1+f.flash*.5);}
   function toScreen(x,y,lift){const v=new THREE.Vector3(wx(x),(lift||0)*S,wz(y)).project(camera);return[(v.x*.5+.5)*size[0],(-v.y*.5+.5)*size[1]];}
   async function roll(n,c,u){
     const {tween,wait,sndDie}=u;
