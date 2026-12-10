@@ -417,7 +417,7 @@ function impact(x,y,col,big){
 }
 async function knockOff(h,by,rev){
   const start=[h.x,h.y],home=yardPad(h.color,h.k),dir=[start[0]-900,start[1]-900],len=Math.hypot(...dir)||1;
-  const acol=WORLD[by!=null?by:h.color].css;impact(h.x,h.y,acol,!!rev);
+  const acol=WORLD[by!=null?by:h.color].css;impact(h.x,h.y,acol,!!rev);if(st.gl)st.gl.fx(by!=null?by:h.color,h.x,h.y,rev?1.4:1);
   st.timeScale=.4;st.shakeT=rev?1:.7;shout(rev?'Revenge!':'Sent home!',rev?'#ffb347':acol);sndKnock();burst(h.x,h.y,40,['#ffd36b','#fff','#ff9a3a'],1.4,60);
   h.moving=true;
   await tween(1,k=>{h.x=start[0]+dir[0]/len*k*620;h.y=start[1]+dir[1]/len*k*620;h.lift=Math.sin(k*Math.PI*.9)*360;h.spin=k*900;h.el.firstElementChild.style.transform=`rotate(${k*900}deg)`;});
@@ -460,7 +460,7 @@ async function move(r){
   }
   if(game!==st.game)return;
   if(r.hit)await knockOff(st.pieces[r.hit.c][r.hit.i],r.c,r.revenge);
-  else if(r.to>LAST_TRACK&&r.from<=LAST_TRACK){shout('Safe home!',WORLD[r.c].css);burst(h.x,h.y,30,['#ffe3a0','#fff3d0',WORLD[r.c].css],1,70);sndChime();}
+  else if(r.to>LAST_TRACK&&r.from<=LAST_TRACK){shout('Safe home!',WORLD[r.c].css);if(st.gl)st.gl.fx(r.c,h.x,h.y,.8);burst(h.x,h.y,30,['#ffe3a0','#fff3d0',WORLD[r.c].css],1,70);sndChime();}
   if(game!==st.game)return;
   setRel(h,r.to);
   if(r.power)await power(r,h);
@@ -473,7 +473,7 @@ async function win(c){
   sndWin();
   // the winner's world lights up, with warm motes rising from its plate and its fields (no confetti)
   const game=st.game,warm=['#ffe3a0','#fff3d0','#ffc870',WORLD[c].css];
-  for(let k=0;k<8&&game===st.game;k++){const p=yardPad(c,k%4);burst(p[0],p[1],22,warm,.8,90+k*10);st.bump=.5;await wait(.5);}
+  for(let k=0;k<8&&game===st.game;k++){const p=yardPad(c,k%4);burst(p[0],p[1],22,warm,.8,90+k*10);if(st.gl){st.gl.fx(c,p[0],p[1],.8);if(k%3===0)st.gl.fx(c,900,900,1.2);}st.bump=.5;await wait(.5);}
 }
 /* the figures that may move get an arrow; tapping one calls back */
 function clearChoices(){st.choices=[];st.all.forEach(h=>{h.arrow.style.display='none';h.target.style.display='none';h.tx=null;});}
