@@ -371,6 +371,8 @@ function loop(now){
   for(let i=st.tweens.length-1;i>=0;i--){const w=st.tweens[i];w.t+=dt;const k=Math.min(1,w.t/w.dur);w.fn(k);if(k>=1){st.tweens.splice(i,1);w.res();}}
   st.all.forEach((h,i)=>{if(!h.on)return;if(!h.moving){h.lift=st.choices.includes(h)?Math.abs(Math.sin(now/180+i))*26:Math.sin(now/420+i)*1.5;}place(h);});
   fieldsUpdate(dt);
+  if(st.gl&&st.introDue&&st.g&&!document.querySelector('.game-intro')){   // after the app's title card
+   st.introDue=false;st.gl.intro();}
   if(st.gl)st.gl.frame(dt,now);else{
   if(!st.follow||!st.focus)aim('island');
   camFrame();
@@ -384,7 +386,7 @@ const DIE_TO={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
 // the die is thrown in the world: from the corner of the player whose turn it is onto the centre compass, about eight tenths of a field wide
 async function roll(n,c){
   st.busy=true;
-  if(st.gl){await st.gl.roll(n,c,{tween,wait,sndDie,burst});st.busy=false;return;}
+  if(st.gl){st.gl.skip();st.introDue=false;await st.gl.roll(n,c,{tween,wait,sndDie,burst});st.busy=false;return;}
   const d=$q('.rls-die3'),cube=$q('.rls-cube3'),sh=$q('.rls-dshadow');d.style.display='block';sh.style.display='block';
   const from=c!=null&&YC[c]?[YC[c][0]+rand(-60,60),YC[c][1]+rand(-60,60)]:[900,900],to=[900+rand(-40,40),900+rand(-40,40)];
   const t=DIE_TO[n],sx=(rand(0,1)<.5?-1:1)*(720+rand(0,360)),sy=(rand(0,1)<.5?-1:1)*(720+rand(0,360)),sz=(rand(0,1)<.5?-1:1)*(360+rand(0,360));
@@ -438,7 +440,11 @@ async function power(r,h){
   const p=r.power,col=WORLD[p.w].css;
   shout(PW_NAME[p.w]+'!',col);burst(h.x,h.y,34,[col,'#fff'],1.1,60);
   sndPower(p.w);
-  await wait(.55);
+  if(st.gl){
+    if(p.kind==='summon'){const q=posOf(st.pieces[p.c][p.i],0);st.gl.power('summon',q[0],q[1]);}
+    else if(p.kind==='plunder'){const v=st.pieces[p.c][p.i];st.gl.power('plunder',v.x,v.y,h.x,h.y);}
+    else st.gl.power(p.kind,h.x,h.y);}
+  await wait(st.gl?.9:.55);
   if(p.kind==='thorns'){h.shield=true;h.el.classList.add('thorns');}
   else if(p.kind==='summon'){const f=st.pieces[p.c][p.i];await hop(f,0,150,.7);if(p.hit)await knockOff(st.pieces[p.hit.c][p.hit.i],p.c,p.revenge);}
   else if(p.kind==='plunder'){await throwBack(st.pieces[p.c][p.i],p.to,r.c,p.revenge);}
@@ -449,7 +455,7 @@ function shields(g){st.all.forEach(h=>{h.shield=!!(g&&g.sh&&g.sh[h.color]&&g.sh[
 // turn the chase view the way the figure is about to walk
 function face(h,to){const dx=to[0]-h.x,dy=to[1]-h.y;if(Math.hypot(dx,dy)>8)st.hdg=Math.atan2(dx,dy);if(Math.hypot(dx,dy)>8)st.heading=-Math.atan2(dx,-dy)*180/Math.PI;}
 async function move(r){
-  const game=st.game;st.busy=true;clearChoices();
+  const game=st.game;st.busy=true;clearChoices();if(st.gl)st.gl.skip();
   const h=st.pieces[r.c][r.i];st.focus=h;aim('follow',h);
   await wait(.3);
   if(r.from<0){face(h,posOf(h,0));await hop(h,0,150,.7);}
@@ -470,6 +476,7 @@ async function move(r){
 }
 async function win(c){
   shout(WORLD[c].sub+' wins!',WORLD[c].css);
+  if(st.gl)st.gl.winShow(c);
   sndWin();
   // the winner's world lights up, with warm motes rising from its plate and its fields (no confetti)
   const game=st.game,warm=['#ffe3a0','#fff3d0','#ffc870',WORLD[c].css];
@@ -488,6 +495,8 @@ function sync(g){
   const d=$q('.rls-die3'),ds=$q('.rls-dshadow');if(d)d.style.display='none';if(ds)ds.style.display='none';
   st.g=g;
   shields(g);
+  // a new game opens with a flight past the four worlds; any tap, roll or move ends it
+  {const fresh=!!g&&g.winner==null&&!g.moves&&g.p.every(a=>a.every(v=>v<0));if(st.gl)st.gl.skip();if(fresh&&!st.introPlayed)st.introDue=true;st.introPlayed=fresh;}
   st.all.forEach(h=>{const on=!!g&&g.colors.includes(h.color);h.on=on;h.el.style.display=on?'':'none';h.sh.style.display=on?'':'none';h.cs.style.display=on?'':'none';h.moving=false;setRel(h,on?g.p[h.color][h.k]:-1);});
 }
 const EYE='<svg viewBox="0 0 32 20" width="20" height="13" aria-hidden="true"><path d="M1 10C6 3 11 1 16 1s10 2 15 9c-5 7-10 9-15 9S6 17 1 10z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="10" r="4.5" fill="currentColor"/></svg>';
@@ -498,7 +507,8 @@ function build(){
   const st0=document.createElement('style');st0.textContent=CSS;document.head.appendChild(st0);
   const root=document.createElement('div');root.className='rls';
   root.innerHTML='<div class="rls-sky"><div class="rls-bdstrip"></div></div><div class="rls-stage"><div class="rls-cam"><div class="rls-board" style="--t:14"><div class="rls-ground"></div><div class="rls-pf s"></div><div class="rls-pf n"></div><div class="rls-pf e"></div><div class="rls-pf w"></div><canvas class="rls-floor" width="1800" height="1800"></canvas><div class="rls-dshadow"></div><div class="rls-die3"><div class="rls-cube3"></div></div></div></div></div><canvas class="rls-fx"></canvas><div class="rls-flash"></div><div class="rls-shout"></div><button class="rls-view" type="button" aria-pressed="true"></button>';
-  st.root=root;st.stageEl=root.querySelector('.rls-stage');st.sky=root.querySelector('.rls-sky');st.strip=root.querySelector('.rls-bdstrip');st.ground=root.querySelector('.rls-ground');st.cam=root.querySelector('.rls-cam');st.board=root.querySelector('.rls-board');st.fx=root.querySelector('.rls-fx');
+  st.root=root;root.addEventListener('pointerdown',()=>{if(st.gl)st.gl.skip();},true);
+  st.stageEl=root.querySelector('.rls-stage');st.sky=root.querySelector('.rls-sky');st.strip=root.querySelector('.rls-bdstrip');st.ground=root.querySelector('.rls-ground');st.cam=root.querySelector('.rls-cam');st.board=root.querySelector('.rls-board');st.fx=root.querySelector('.rls-fx');
   const cube=root.querySelector('.rls-cube3');
   for(let v=1;v<=6;v++){const f=document.createElement('div');f.className='f f'+v;f.innerHTML=DIE_POS[v].map(([r,k])=>`<span class="pip" style="grid-row:${r};grid-column:${k}"></span>`).join('');cube.appendChild(f);}
   root.querySelector('.rls-view').addEventListener('click',e=>{e.stopPropagation();setFollow(!st.follow);});

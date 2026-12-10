@@ -370,6 +370,48 @@ export function create(o){
       const f=Math.min(1,(o.life-o.t)/.5);m.scale.setScalar(o.s*f);}
   }
 
+  /* ── powers you can see: thorns grow, a star falls, pages rise, coins fly ── */
+  const anims=[],anim=(dur,fn,end)=>anims.push({t:0,dur,fn,end});
+  const vineM=new THREE.MeshStandardMaterial({color:0x4a6a1e,roughness:.8,emissive:0x142204}),thornM=new THREE.MeshStandardMaterial({color:0x8a6a34,roughness:.6}),spikeG=new THREE.ConeGeometry(.035,.17,5);
+  function thorns(){const T=new THREE.Group(),up=new THREE.Vector3(0,1,0);
+    for(let v=0;v<3;v++){const pts=[];for(let i=0;i<=14;i++){const t=i/14,a=v*2.094+t*4.6,r=.6-.18*t+.05*Math.sin(i*1.9);pts.push(new THREE.Vector3(Math.cos(a)*r,.02+t*1.15,Math.sin(a)*r));}
+      const cur=new THREE.CatmullRomCurve3(pts);T.add(new THREE.Mesh(new THREE.TubeGeometry(cur,40,.034,6,false),vineM));
+      for(let i=1;i<12;i++){const q=cur.getPointAt(i/12),k=new THREE.Mesh(spikeG,thornM);const out=new THREE.Vector3(q.x,(i%2-.5)*.5,q.z).normalize();k.quaternion.setFromUnitVectors(up,out);k.position.copy(q).addScaledVector(out,.09);T.add(k);}}
+    return T;}
+  const beamG=new THREE.CylinderGeometry(.55,.55,3.4,24,1,true),coinG=new THREE.CylinderGeometry(.13,.13,.04,16),coinM=new THREE.MeshStandardMaterial({color:0xffc94a,roughness:.25,metalness:1,emissive:0x5a3a04});
+  function beam(X,Z,css,dur){const m=new THREE.Mesh(beamG,new THREE.MeshBasicMaterial({color:new THREE.Color(css),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));m.position.set(X,1.7,Z);scene.add(m);
+    anim(dur,k=>{m.material.opacity=.42*Math.sin(Math.PI*k);m.scale.set(1-k*.45,1,1-k*.45);},()=>{scene.remove(m);m.material.dispose();});}
+  function power(kind,x,y,tx,ty){
+    const X=wx(x),Z=wz(y);
+    if(kind==='thorns'){fx(0,x,y,.35);beam(X,Z,'#6cdc5a',1);}
+    else if(kind==='star'){const head=halo('#fff4c0',1.5,1),tail=[0,1,2,3,4,5].map(i=>halo('#ffc84a',1-i*.13,.7-i*.1));scene.add(head,...tail);
+      const at=(o,k)=>{const q=Math.max(0,k);o.position.set(X-4.5*(1-q),.9+7*(1-q),Z-3*(1-q));};
+      anim(.8,k=>{const e=k*k;at(head,e);tail.forEach((o,i)=>at(o,e-(i+1)*.045));},()=>{scene.remove(head,...tail);head.material.dispose();tail.forEach(o=>o.material.dispose());fx(1,x,y,.7);impact(x,y,'#ffe38a',true);beam(X,Z,'#ffd45a',1.2);});}
+    else if(kind==='summon'){beam(X,Z,'#6fa8ff',1.8);fx(2,x,y,.8);impact(x,y,'#8fc0ff',false);}
+    else if(kind==='plunder'){const AX=wx(tx),AZ=wz(ty);fx(3,x,y,.5);
+      for(let i=0;i<16;i++){const c=new THREE.Mesh(coinG,coinM),jx=(Math.random()-.5)*.8,jz=(Math.random()-.5)*.8,d=i*.05;c.visible=false;scene.add(c);
+        anim(.9+d,k=>{const u=Math.max(0,(k*(.9+d)-d)/.9);c.visible=u>0&&u<1;c.position.set(X+jx+(AX-X-jx)*u,.4+Math.sin(Math.PI*u)*(1.8+jx),Z+jz+(AZ-Z-jz)*u);c.rotation.set(u*9+i,u*5,i);},()=>scene.remove(c));}}
+  }
+
+  /* ── the two camera shows: a flight past the four worlds at the start, and a circle round the winner's ── */
+  const HOME=[[-7.5,-7.5],[7.5,-7.5],[7.1,7.15],[-7.25,7.65]];
+  const path=pts=>new THREE.CatmullRomCurve3(pts.map(a=>new THREE.Vector3(...a)),false,'centripetal');
+  const introPos=path(HOME.map(([x,z])=>[x*.55,6.2,z+(z<0?10:8.5)])),introLook=path(HOME.map(([x,z])=>[x*.92,1.8,z]));
+  const winLamp=new THREE.PointLight(0xffd080,0,14,1.4);scene.add(winLamp);   // always there, so lighting it never rebuilds the shaders
+  let show=null;
+  const calm=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function intro(){if(!calm)show={kind:'intro',t:0,dur:11};}
+  function winShow(c){const [x,z]=HOME[c];show={kind:'win',c,t:0,dur:calm?0:9,x,z,beat:0};}
+  function skip(){if(show){show=null;winLamp.intensity=0;}}
+  function runShow(dt){
+    show.t+=dt;const S_=show;if(S_.t>=S_.dur){skip();return false;}
+    if(S_.kind==='intro'){const v=Math.min(3,Math.max(0,(S_.t-1.4)/2.7)),i=Math.min(2,Math.floor(v)),f=Math.min(1,(v-i)/.7),u=(i+f*f*(3-2*f))/3;introPos.getPoint(u,wantPos);introLook.getPoint(u,wantLook);}   // rest on a world, then glide to the next
+    else{const a=-1+S_.t/S_.dur*2,r=6.6;wantPos.set(S_.x+Math.sin(a)*r,4.6,S_.z+Math.cos(a)*r);wantLook.set(S_.x,1.7,S_.z);
+      winLamp.position.set(S_.x,3.2,S_.z+1.6);winLamp.intensity=Math.min(1,S_.t)*(34+Math.sin(S_.t*5)*9);winLamp.color.set(hex(COL[S_.c]).lerp(new THREE.Color(0xffd890),.45));
+      if(S_.t>S_.beat){S_.beat+=.75;fx(S_.c,900+(S_.x/S),900+(S_.z/S),.7);}}
+    wantOff=0;return true;
+  }
+
   /* ── camera: the whole board from above, or low behind the figure that walks ── */
   const camPos=new THREE.Vector3(0,26,4),camLook=new THREE.Vector3(),wantPos=new THREE.Vector3(),wantLook=new THREE.Vector3();
   let hdg=0,lastHdg=0;
@@ -395,16 +437,17 @@ export function create(o){
   function resize(){const w=Math.max(100,root.clientWidth),h=Math.max(100,root.clientHeight);if(w===size[0]&&h===size[1])return;size=[w,h];renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=fovFor(w,h);camera.updateProjectionMatrix();}
   function frame(dt,now){
     moveMotes(dt);
+    for(let i=anims.length-1;i>=0;i--){const a=anims[i];a.t+=dt;const k=Math.min(1,a.t/a.dur);a.fn(k);if(k>=1){anims.splice(i,1);if(a.end)a.end();}}
     resize();
     // camera
-    const chase=st.follow&&st.focus;
-    if(chase){
+    const shown=!!show&&runShow(dt),chase=!shown&&st.follow&&st.focus;
+    if(shown){}else if(chase){
       const h=st.focus,p=new THREE.Vector3(wx(h.x),0,wz(h.y));
       let d=st.hdg-hdg;d=Math.atan2(Math.sin(d),Math.cos(d));hdg+=d*Math.min(1,dt*3.2);
       const dx=Math.sin(hdg),dz=Math.cos(hdg),portrait=size[0]<size[1];
       const back=portrait?6.8:6.2;wantPos.set(p.x-dx*back,2.55,p.z-dz*back);wantLook.set(p.x+dx*3.6,1.35,p.z+dz*3.6);wantOff=0;
     }else overview(size[0],size[1]);
-    const k=1-Math.pow(.0012,dt);camPos.lerp(wantPos,k);camLook.lerp(wantLook,k);off+=(wantOff-off)*k;camera.setViewOffset(size[0],size[1],0,off,size[0],size[1]);
+    const k=shown?1-Math.pow(.01,dt):1-Math.pow(.0012,dt);camPos.lerp(wantPos,k);camLook.lerp(wantLook,k);off+=(wantOff-off)*k;camera.setViewOffset(size[0],size[1],0,off,size[0],size[1]);
     camera.position.copy(camPos);
     if(st.bump>0){camera.position.lerp(camLook,st.bump*.05);}
     st.bump=Math.max(0,st.bump-.025);
@@ -437,7 +480,8 @@ export function create(o){
     g.position.set(wx(h.x),(h.lift||0)*S,wz(h.y));
     const sx=h.sqx||1,sy=h.sqy||1;g.scale.set(PS*sx,PS*sy,PS*sx);
     g.rotation.set(0,hdgOf(h),h.spin?h.spin*Math.PI/180:0);
-    g.userData.shield.visible=!!h.shield;if(h.shield){g.userData.shield.material.opacity=.16+Math.sin(performance.now()/260+h.k)*.06;}
+    g.userData.shield.visible=!!h.shield;
+    let th=g.userData.thorns;if(h.shield){if(!th){th=g.userData.thorns=thorns();g.add(th);}if(!th.visible||!th.userData.grown){th.userData.grown=true;th.visible=true;th.scale.setScalar(.01);anim(.9,k=>th.scale.setScalar(.01+.99*(1-Math.pow(1-k,3))));}}else if(th){th.visible=false;}if(h.shield){g.userData.shield.material.opacity=.16+Math.sin(performance.now()/260+h.k)*.06;}
   }
   const hdgOf=h=>(h.k*1.3+h.color);
   function field(key,f){const g=fields.get(key);if(!g)return;if(g.col!==f.col&&f.col>=0){g.col=f.col;g.glow.material.color.set(hex(COL[f.col]).multiplyScalar(1.1));}
@@ -472,5 +516,5 @@ export function create(o){
     if(hits.length){let o=hits[0].object;while(o&&!objs.includes(o))o=o.parent;if(o){ev.stopPropagation();st.onPick(o.userData.k);}}
   }
   cv.addEventListener('pointerdown',pick);
-  return{fx,place,field,frame,toScreen,roll,impact,canvas:cv,debug:{scene,camera,renderer,pano,dome},hdg:()=>hdg,setHdg:v=>{hdg=v;}};
+  return{fx,power,intro,winShow,skip,place,field,frame,toScreen,roll,impact,canvas:cv,debug:{scene,camera,renderer,pano,dome},hdg:()=>hdg,setHdg:v=>{hdg=v;}};
 }
