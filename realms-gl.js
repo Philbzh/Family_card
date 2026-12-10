@@ -147,18 +147,70 @@ export function create(o){
   const candle=(g,x,z,h)=>{h=h||.32;put(g,new THREE.CylinderGeometry(.035,.04,h,8),M.paper,x,h/2,z);put(g,new THREE.SphereGeometry(.045,8,6),M.flame,x,h+.05,z,{s:[.8,1.5,.8],cast:false});const gl=halo('#ffb257',.8,.6);gl.position.set(x,h+.07,z);g.add(gl);};
   const mound=(g,x,z,r,m)=>put(g,new THREE.SphereGeometry(r,16,10,0,Math.PI*2,0,Math.PI/2),m,x,0,z,{s:[1,.45,1]});
   const flames=[];
+  /* ── the Wilds: an old oak with twisted trunk, spreading roots and a canopy of thousands of leaf sprays (after the painted tree) ── */
+  const seeded=n=>()=>(n=(n*16807)%2147483647)/2147483647;
+  function canvasTex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1]);}t.anisotropy=4;return t;}
+  function oakWood(){
+    const R=seeded(11),bark=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#6a4524';g.fillRect(0,0,w,h);
+      for(let i=0;i<420;i++){const x=R()*w,y=R()*h,len=20+R()*70;g.strokeStyle=['#3a230f','#4d3017','#8a5d30','#a8753c','#2c1a0b'][i%5];g.lineWidth=1+R()*3.5;g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+R()*10-5,y+len*.3,x+R()*10-5,y+len*.6,x+R()*8-4,y+len);g.stroke();}
+      for(let i=0;i<500;i++){g.fillStyle=['#4f6b1e','#6f8a28','#33480f'][i%3];g.globalAlpha=.55;const x=(R()<.5?R()*.3:R())*w;g.fillRect(x,R()*h,2+R()*4,2+R()*3);}g.globalAlpha=1;},[1,2]);
+    return new THREE.MeshStandardMaterial({map:bark,bumpMap:bark,bumpScale:2.2,roughness:.92,metalness:0,emissive:0x1c0e04});
+  }
+  function limb(g,m,pts,r0,r1,seg){                                 // a tapering, slightly knotted tube along a curve
+    const cv=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p[0],p[1],p[2]))),n=seg||24,rad=9,F=cv.computeFrenetFrames(n,false),pos=[],uv=[],idx=[],v=new THREE.Vector3();
+    for(let i=0;i<=n;i++){const t=i/n,c=cv.getPointAt(t),r=(r0+(r1-r0)*t)*(1+.12*Math.sin(t*23+r0*40));
+      for(let j=0;j<=rad;j++){const a=j/rad*Math.PI*2;v.copy(c).addScaledVector(F.normals[i],Math.cos(a)*r).addScaledVector(F.binormals[i],Math.sin(a)*r);pos.push(v.x,v.y,v.z);uv.push(j/rad,t*cv.getLength()/1.6);}}
+    for(let i=0;i<n;i++)for(let j=0;j<rad;j++){const a=i*(rad+1)+j,b=a+rad+1;idx.push(a,a+1,b,b,a+1,b+1);}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
+    return put(g,geo,m,0,0,0);
+  }
+  function leafSpray(seed){                                         // one spray of small oak leaves on a clear ground
+    const R=seeded(seed);return canvasTex(128,128,g=>{for(let i=0;i<46;i++){const a=R()*7,d=Math.sqrt(R())*48,x=64+Math.cos(a)*d,y=64+Math.sin(a)*d,l=9+R()*8,li=58+R()*30|0;
+      g.save();g.translate(x,y);g.rotate(R()*7);g.fillStyle='rgb('+(li+135)+','+(li+165)+','+(li+95)+')';g.beginPath();g.ellipse(0,0,l,l*.55,0,0,7);g.fill();g.strokeStyle='rgba(30,40,10,.7)';g.lineWidth=1.4;g.beginPath();g.moveTo(-l,0);g.lineTo(l,0);g.stroke();g.restore();}});
+  }
+  function foliage(g,tex,list,glow){                                 // many small cards, each with its own place and colour
+    const m=new THREE.MeshStandardMaterial({map:tex,alphaTest:.45,side:THREE.DoubleSide,roughness:.8,metalness:0,emissive:0x1c1404,emissiveIntensity:glow});
+    const im=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),m,list.length),o=new THREE.Object3D();
+    list.forEach((l,i)=>{o.position.set(l[0],l[1],l[2]);o.rotation.set(l[4],l[5],l[6]);o.scale.setScalar(l[3]);o.updateMatrix();im.setMatrixAt(i,o.matrix);im.setColorAt(i,l[7]);});
+    im.castShadow=true;im.receiveShadow=true;g.add(im);return im;
+  }
+  function stone(g,x,z,r,m,seed){const geo=new THREE.IcosahedronGeometry(r,2),p=geo.attributes.position,v=new THREE.Vector3();
+    for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const k=1+.22*Math.sin(v.x*11+seed)*Math.sin(v.y*13+seed*2)*Math.sin(v.z*9+seed);v.multiplyScalar(k);p.setXYZ(i,v.x,v.y,v.z);}geo.computeVertexNormals();
+    return put(g,geo,m,x,r*.4,z,{ry:seed,s:[1.15,.65,1]});}
+  function oak(g){
+    const R=seeded(7),wood=oakWood(),T=new THREE.Group(),cx=-2.75,cz=-2.75;T.position.set(cx,0,cz);g.add(T);
+    // trunk: six strands twisting round each other, each running down into a root and up into a bough
+    for(let i=0;i<6;i++){const a=i*Math.PI/3+.3,P=(ang,r,y)=>[Math.cos(ang)*r,y,Math.sin(ang)*r];
+      const len=1.25+R()*.55;
+      limb(T,wood,[P(a-.5,len,.03),P(a-.25,len*.62,.13),P(a,.5,.34),P(a+.55,.28,.9),P(a+1.15,.24,1.6),P(a+1.55,.34,2.2),P(a+1.7,.75,2.75+R()*.25),P(a+1.6,1.25+R()*.3,3.2+R()*.5)],.21,.05,34);
+      limb(T,wood,[P(a-.25,len*.62,.13),P(a+.15,len*.95,.07),P(a+.05,len*1.25,.02)],.08,.012,10);
+      limb(T,wood,[P(a+1.55,.34,2.2),P(a+2.3,.7,2.8),P(a+2.5,1.1,3.45+R()*.5)],.1,.02,14);}
+    limb(T,wood,[[0,0,0],[.05,.9,0],[-.05,1.8,.04],[.04,2.8,0],[0,3.5,-.05]],.46,.1,22);
+    // canopy: round clumps of leaf sprays, deep green with a warm golden side toward the light
+    const clumps=[[0,4.35,0,.85],[-1.05,3.8,.25,.75],[1.05,3.85,-.15,.78],[.15,3.75,1.05,.68],[-.2,3.7,-1.05,.72],[.85,3.35,.75,.55],[-.8,3.4,-.75,.58],[-1.4,3.15,-.2,.5],[1.45,3.2,.3,.5],[-.6,4.5,-.45,.55],[.65,4.55,.35,.55],[-.75,3.2,.9,.5],[.7,3.15,-.95,.5]];
+    const gold=new THREE.Color(0xd8921c),deepG=new THREE.Color(0x173a14),lime=new THREE.Color(0x587a22),leaves=[[],[]];
+    clumps.forEach((c,ci)=>{const n=Math.round(120*c[3]*c[3])+24;for(let i=0;i<n;i++){const u=R()*2-1,th=R()*6.283,q=Math.sqrt(1-u*u),d=c[3]*(.55+.5*Math.sqrt(R()));
+      const x=c[0]*1.14+q*Math.cos(th)*d,y=c[1]+u*d*.62,z=c[2]*1.14+q*Math.sin(th)*d,warm=Math.max(0,Math.min(1,(-x*.75+z*.25)*.62+(R()-.5)*.95)),high=Math.max(0,Math.min(1,u*.8+R()*.3));
+      const col=deepG.clone().lerp(lime,high).lerp(gold,warm);
+      leaves[(i+ci)%2].push([x,y,z,.3+R()*.17,-1.15+(R()-.5)*1.3,(R()-.5)*1.2,R()*6.28,col]);}});
+    foliage(T,leafSpray(3),leaves[0],1);foliage(T,leafSpray(29),leaves[1],1);
+    const sun=new THREE.PointLight(0xffa640,7,5.5,1.6);sun.position.set(-1.9,2.5,.9);T.add(sun);                 // the golden glow on the trunk and the sunny side
+    // ivy climbing the trunk
+    const ivy=[];for(let i=0;i<260;i++){const t=R(),y=.15+t*2.3,a=1.2+t*4.2+(R()-.5)*.8,r=.52-.14*Math.min(1,t*1.8)+R()*.04;ivy.push([Math.cos(a)*r,y,Math.sin(a)*r,.13+R()*.08,(R()-.5)*.8,-a+Math.PI/2+(R()-.5),R()*6.28,lime.clone().lerp(deepG,R())]);}
+    foliage(T,leafSpray(41),ivy,1);
+    // ground: moss, stones, ferns, grass tufts and glowing mushrooms round the roots, all clear of the pawns
+    const moss=new THREE.MeshStandardMaterial({color:0x4c6e22,roughness:1}),grey=new THREE.MeshStandardMaterial({color:0x78715f,roughness:.95}),free=(x,z)=>Math.hypot(x,z)>2.62&&Math.abs(x)<3.3&&Math.abs(z)<3.3;
+    [[-2.9,-1.6,.55],[-1.6,-2.95,.5],[-3.0,-3.0,.7]].forEach(a=>mound(g,a[0],a[1],a[2],moss));
+    [[-3.05,-.95,.3],[-2.7,-1.25,.18],[-.95,-3.05,.27],[-1.35,-3.2,.17],[-3.15,-1.9,.2],[-1.9,-3.2,.22],[-2.1,-2.0,.16]].forEach((a,i)=>stone(g,a[0],a[1],a[2],grey,i+1.7));
+    const frond=canvasTex(64,256,g2=>{g2.strokeStyle='#5c8a2e';g2.lineWidth=4;g2.beginPath();g2.moveTo(32,256);g2.lineTo(32,6);g2.stroke();g2.fillStyle='#3f7222';for(let i=0;i<15;i++){const y=238-i*15,l=30*(1-i/19);[-1,1].forEach(sd=>{g2.save();g2.translate(32,y);g2.rotate(sd*1.15);g2.beginPath();g2.ellipse(0,-l*.55,5.5,l*.58,0,0,7);g2.fill();g2.restore();});}});
+    const fm=new THREE.MeshStandardMaterial({map:frond,alphaTest:.4,side:THREE.DoubleSide,roughness:.8,emissive:0x0a1404});
+    const fg=new THREE.PlaneGeometry(.26,.9,1,6);fg.translate(0,.45,0);{const p=fg.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i)/.9;p.setZ(i,y*y*.45);p.setY(i,p.getY(i)*(1-.25*y));}fg.computeVertexNormals();}
+    [[-3.05,-.35],[-3.15,-1.35],[-.35,-3.05],[-1.35,-2.75],[-2.65,-1.75],[-3.1,.25],[.3,-3.15]].forEach(a=>{if(!free(a[0],a[1]))return;for(let k=0;k<7;k++){const f=put(g,fg,fm,a[0],0,a[1]);f.rotation.order='YXZ';f.rotation.y=k*.9+R();f.rotation.x=.35+R()*.45;f.scale.setScalar(.6+R()*.4);}});
+    const cap=new THREE.MeshStandardMaterial({color:0x7fe8d6,emissive:0x2fbfae,emissiveIntensity:.9,roughness:.5}),stem=new THREE.MeshStandardMaterial({color:0xe9dfc4,roughness:.8});
+    [[-3.15,-.65,.09],[-3.0,-.55,.06],[-.65,-3.15,.1],[-.5,-3.0,.06],[-2.25,-2.0,.08],[-1.95,-2.3,.06]].forEach(a=>{const r=a[2];put(g,new THREE.CylinderGeometry(r*.3,r*.42,r*2.2,8),stem,a[0],r*1.1,a[1]);put(g,new THREE.SphereGeometry(r*1.35,14,8,0,Math.PI*2,0,Math.PI/2),cap,a[0],r*2.1,a[1],{s:[1,.75,1],cast:false});const gl=halo('#4fe0cc',r*8,.35);gl.position.set(a[0],r*2.4,a[1]);g.add(gl);});
+  }
   const world=[
-    function wilds(g){                                              // THE ENCHANTED WILDS: a great gnarled tree, mossy rocks, ferns, glowing mushrooms
-      const T=new THREE.Group();T.position.set(-2.75,0,-2.75);g.add(T);
-      put(T,new THREE.CylinderGeometry(.32,.62,2.2,8),M.bark,0,1.1,0,{rz:.03});
-      for(let i=0;i<6;i++){const a=i*Math.PI/3;put(T,new THREE.CylinderGeometry(.06,.2,.9,6),M.barkD,Math.cos(a)*.55,.28,Math.sin(a)*.55,{rz:Math.cos(a)*.9,rx:-Math.sin(a)*.9});}
-      put(T,new THREE.CylinderGeometry(.16,.3,1.3,7),M.bark,-.35,2.45,.1,{rz:.55});put(T,new THREE.CylinderGeometry(.14,.26,1.2,7),M.bark,.38,2.4,-.1,{rz:-.5});
-      [[0,3.65,0,1.25,M.leaf],[-.95,3.25,.25,.95,M.leaf2],[1.0,3.2,-.2,.98,M.leaf3],[.2,4.25,-.15,.8,M.leaf2],[-.35,3.1,-.9,.8,M.leaf],[.45,3.0,.85,.78,M.leaf3]].forEach(a=>put(T,new THREE.IcosahedronGeometry(a[3],1),a[4],a[0],a[1],a[2]));
-      rock(g,-3.1,-.85,.42);rock(g,-2.7,-1.15,.28,M.rockD);rock(g,-.95,-3.15,.38);rock(g,-1.3,-3.3,.24,M.rockD);
-      mound(g,-3.05,-1.9,.7,M.moss);mound(g,-1.9,-3.1,.55,M.moss);
-      for(let i=0;i<10;i++){const a=i*.62,x=-1.4-Math.cos(a)*1.9,z=-1.4-Math.sin(a+.5)*1.9;if(Math.hypot(x,z)>2.75&&Math.abs(x)<3.2&&Math.abs(z)<3.2)put(g,new THREE.ConeGeometry(.14,.55,5),M.leaf2,x,.27,z,{rz:(i%3-1)*.3,rx:(i%2-.5)*.4});}
-      [[-3.2,-.2,.1],[-.2,-3.2,.08],[-2.1,-2.1,.12]].forEach(a=>{const r=a[2];put(g,new THREE.CylinderGeometry(r*.35,r*.45,r*2.4,7),M.paper,a[0],r*1.2,a[1]);put(g,new THREE.SphereGeometry(r*1.5,10,6,0,Math.PI*2,0,Math.PI/2),M.teal,a[0],r*2.3,a[1],{s:[1,.7,1],cast:false});});
-    },
+    oak,                                                           // THE ENCHANTED WILDS
     function observatory(g){                                        // THE CELESTIAL OBSERVATORY: a stone tower with a copper dome and a telescope, an armillary sphere, floating stars
       const T=new THREE.Group();T.position.set(-2.75,0,-2.75);g.add(T);
       put(T,new THREE.CylinderGeometry(.98,1.12,.35,12),M.stone,0,.17,0);put(T,new THREE.CylinderGeometry(.82,.95,2.5,12),M.stone,0,1.6,0);put(T,new THREE.CylinderGeometry(1.02,.92,.18,12),M.copper,0,2.95,0);
