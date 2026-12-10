@@ -16,19 +16,20 @@ export function create(o){
   if(!renderer.getContext())throw new Error('no webgl');
   const cv=renderer.domElement;cv.className='rls-gl';cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation';
   root.insertBefore(cv,root.firstChild);
+  const vig=document.createElement('div');vig.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 78% 70% at 50% 46%,rgba(0,0,0,0) 55%,rgba(3,5,8,.62) 100%)';root.insertBefore(vig,cv.nextSibling);
   let pr=Math.min(window.devicePixelRatio||1,2);
   renderer.setPixelRatio(pr);renderer.setSize(w0,h0,false);
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x05080a);scene.fog=new THREE.Fog(0x06090a,22,62);
   const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=.6;
   const camera=new THREE.PerspectiveCamera(42,w0/h0,.1,260);
 
   /* ── light: a warm key from the upper left with real shadows, cool fill from above, a blue rim from behind ── */
-  const key=new THREE.DirectionalLight(0xffe2b4,2.7);key.position.set(-8,15,7);key.castShadow=true;
+  const key=new THREE.DirectionalLight(0xffd59c,2.6);key.position.set(-8,15,7);key.castShadow=true;
   key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:44});key.shadow.bias=-.0004;key.shadow.normalBias=.03;key.shadow.radius=3;
-  scene.add(key);scene.add(new THREE.HemisphereLight(0xa9bfff,0x3a2a18,.5));
-  const rim=new THREE.DirectionalLight(0x7aa8ff,.8);rim.position.set(9,6,-10);scene.add(rim);
+  scene.add(key);scene.add(new THREE.HemisphereLight(0x8fa6e0,0x2a1b10,.36));
+  const rim=new THREE.DirectionalLight(0x6f9cff,1.15);rim.position.set(9,6,-10);scene.add(rim);
 
   /* ── the slab: the painted textures on top, dark stone on the sides, a brass band, a dark table ── */
   const tex=new THREE.CanvasTexture(boardCanvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;
@@ -93,10 +94,12 @@ export function create(o){
 
   /* ── the pawns: one bronze plinth and a different crown for each world ── */
   // one elegant turned piece for everybody (bronze foot, slim waist, gold collar, a cup), with a cut gem in four gold prongs; the cut of the gem is the world's own
+  const haloTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,.9)');r.addColorStop(.3,'rgba(255,255,255,.35)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);})();
+  function halo(css,size,op){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex,color:new THREE.Color(css),transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));s.scale.setScalar(size);s.raycast=()=>{};return s;}
   const V=a=>a.map(p=>new THREE.Vector2(p[0],p[1]));
   const footG=new THREE.LatheGeometry(V([[0,0],[.46,0],[.49,.03],[.49,.08],[.44,.12],[.34,.17],[.24,.25],[.17,.4],[.14,.58],[.15,.68],[.22,.74],[.27,.8],[.2,.84],[0,.84]]),48);
   const edgeG=new THREE.TorusGeometry(.485,.02,10,56),collarG=new THREE.TorusGeometry(.17,.03,10,32),cupG=new THREE.TorusGeometry(.26,.026,10,36);
-  const PS=.9;
+  const PS=1.06;
   function gemMat(c){const col=hex(c);return new THREE.MeshPhysicalMaterial({color:col,roughness:.05,metalness:.1,clearcoat:1,clearcoatRoughness:.03,emissive:col,emissiveIntensity:.28,flatShading:true,envMapIntensity:1.8});}
   const deep=[[8,132,68],[226,150,16],[20,70,190],[184,22,34]];     // emerald, citrine, sapphire, ruby: deeper than the field colours
   const spinners=[];
@@ -107,7 +110,7 @@ export function create(o){
     const add=(geo,mat,x,y,z,cast=true)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=cast;g.add(m);return m;};
     add(collarG,goldM,0,.62,0).rotation.x=Math.PI/2;add(cupG,goldM,0,.79,0).rotation.x=Math.PI/2;
     const gp=new THREE.Group();gp.position.y=1.27;gp.scale.setScalar(1.28);g.add(gp);
-    const gem=new THREE.Mesh(gemGeo(c),gm);gem.castShadow=true;gp.add(gem);spinners.push(gp);
+    const gem=new THREE.Mesh(gemGeo(c),gm);gem.castShadow=true;gp.add(gem);gp.add(halo('rgb('+deep[c].join(',')+')',1.15,.55));spinners.push(gp);
     for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4,r=CUT[c][2];                          // four slim prongs rising from the cup round the gem's girdle
       const pr=new THREE.Mesh(new THREE.CylinderGeometry(.018,.03,.46,6),goldM);pr.position.set(Math.cos(a)*(r*.62+.05),1.0,Math.sin(a)*(r*.62+.05));pr.rotation.set(Math.sin(a)*.2,0,-Math.cos(a)*.2);pr.castShadow=true;g.add(pr);}
   }
@@ -141,7 +144,7 @@ export function create(o){
   const rock=(g,x,z,r,m)=>put(g,new THREE.DodecahedronGeometry(r,0),m||M.rock,x,r*.45,z,{ry:x*3.1,s:[1,.7,1.1]});
   const crystal=(g,x,z,h,m,tilt,ry)=>{const c=new THREE.Group();c.position.set(x,0,z);c.rotation.set(tilt||0,ry||0,(tilt||0)*.6);g.add(c);put(c,new THREE.CylinderGeometry(h*.12,h*.17,h*.7,6),m,0,h*.35,0);put(c,new THREE.ConeGeometry(h*.12,h*.32,6),m,0,h*.86,0);return c;};
   const books=(g,x,z,n,ry)=>{const cs=[0x7a1f1f,0x1f3f7a,0x2d6b3a,0x6b4a1a,0x4a2a6a];const b=new THREE.Group();b.position.set(x,0,z);b.rotation.y=ry;g.add(b);let y=0;for(let i=0;i<n;i++){const h=.09+((i*7)%3)*.025;put(b,new THREE.BoxGeometry(.62-(i%3)*.06,h,.42),mat(cs[i%5],{roughness:.6}),((i*5)%3-1)*.03,y+h/2,0);y+=h;}return b;};
-  const candle=(g,x,z,h)=>{h=h||.32;put(g,new THREE.CylinderGeometry(.035,.04,h,8),M.paper,x,h/2,z);put(g,new THREE.SphereGeometry(.045,8,6),M.flame,x,h+.05,z,{s:[.8,1.5,.8],cast:false});};
+  const candle=(g,x,z,h)=>{h=h||.32;put(g,new THREE.CylinderGeometry(.035,.04,h,8),M.paper,x,h/2,z);put(g,new THREE.SphereGeometry(.045,8,6),M.flame,x,h+.05,z,{s:[.8,1.5,.8],cast:false});const gl=halo('#ffb257',.8,.6);gl.position.set(x,h+.07,z);g.add(gl);};
   const mound=(g,x,z,r,m)=>put(g,new THREE.SphereGeometry(r,16,10,0,Math.PI*2,0,Math.PI/2),m,x,0,z,{s:[1,.45,1]});
   const flames=[];
   const world=[
@@ -194,14 +197,15 @@ export function create(o){
       for(let i=0;i<26;i++){const a=i*2.4,r=.1+((i*5)%7)*.06;put(C,new THREE.CylinderGeometry(.09,.09,.03,10),M.coin,.1+Math.cos(a)*r,.42+(i%5)*.02,.1+Math.sin(a)*r*.6,{cast:false});}
       for(let i=0;i<22;i++){const a=i*2.1,r=.18+((i*3)%6)*.08;put(g,new THREE.CylinderGeometry(.08,.08,.03,10),M.coin,-3.1+Math.cos(a)*r,.02+(i%4)*.025,-.7+Math.sin(a)*r,{cast:false});}
       crystal(g,-3.15,-1.6,.9,ruby,.12,.4);crystal(g,-2.9,-1.35,.55,ruby,-.2,1.2);crystal(g,-3.25,-1.2,.4,ruby,.3,2);crystal(g,-1.7,-3.2,.75,ruby,-.1,.2);crystal(g,-1.45,-3.0,.45,ruby,.25,.9);
-      [[-3.1,.5],[-.1,-3.2]].forEach(a=>{const B=new THREE.Group();B.position.set(a[0],0,a[1]);g.add(B);put(B,new THREE.CylinderGeometry(.16,.22,.7,8),M.dark,0,.35,0);put(B,new THREE.CylinderGeometry(.3,.16,.22,10),M.copper,0,.8,0);const f=put(B,new THREE.ConeGeometry(.2,.55,8),M.flame,0,1.15,0,{cast:false});f.userData.flame=1;flames.push(f);});
+      [[-3.1,.5],[-.1,-3.2]].forEach(a=>{const B=new THREE.Group();B.position.set(a[0],0,a[1]);g.add(B);put(B,new THREE.CylinderGeometry(.16,.22,.7,8),M.dark,0,.35,0);put(B,new THREE.CylinderGeometry(.3,.16,.22,10),M.copper,0,.8,0);const f=put(B,new THREE.ConeGeometry(.2,.55,8),M.flame,0,1.15,0,{cast:false});f.userData.flame=1;flames.push(f);const gl=halo('#ff8a3a',1.8,.55);gl.position.set(0,1.2,0);B.add(gl);});
       rock(g,-2.0,-1.7,.22,M.rockD);rock(g,-3.2,-.1,.26,M.rockD);
     }
   ];
   const wp=[[-4.95,-4.95,0],[4.95,-4.95,-Math.PI/2],[4.95,4.95,Math.PI],[-4.95,4.95,Math.PI/2]];
-  wp.forEach((a,i)=>{const g=new THREE.Group();g.position.set(a[0],0,a[1]);g.rotation.y=a[2];g.scale.y=.74;scene.add(g);world[i](g);});
+  const lands=[];
+  wp.forEach((a,i)=>{const g=new THREE.Group();lands.push(g);g.position.set(a[0],0,a[1]);g.rotation.y=a[2];g.scale.y=.74;scene.add(g);world[i](g);});
   // each world has its own coloured light over its yard
-  [[-4.95,-4.95,0],[4.95,-4.95,1],[4.95,4.95,2],[-4.95,4.95,3]].forEach(a=>{const L=new THREE.PointLight(hex(COL[a[2]]),9,9,1.6);L.position.set(a[0],2.6,a[1]);scene.add(L);});
+  [[-4.95,-4.95,0],[4.95,-4.95,1],[4.95,4.95,2],[-4.95,4.95,3]].forEach(a=>{const L=new THREE.PointLight(hex(COL[a[2]]),16,10,1.6);L.position.set(a[0],2.6,a[1]);scene.add(L);});
 
   /* ── the die: a cube of obsidian and gold that tumbles and lands on its number ── */
   function pips(n){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const gr=g.createLinearGradient(0,0,128,128);gr.addColorStop(0,'#1c1812');gr.addColorStop(1,'#0c0a07');g.fillStyle=gr;g.fillRect(0,0,128,128);
@@ -224,13 +228,24 @@ export function create(o){
   const camPos=new THREE.Vector3(0,26,4),camLook=new THREE.Vector3(),wantPos=new THREE.Vector3(),wantLook=new THREE.Vector3();
   let hdg=0,lastHdg=0;
   function fovFor(w,h){return w<h?54:40;}
+  // tilted far enough that figures and worlds stand up; the distance and a vertical shift are fitted to the room the HUD leaves free
+  const probe=new THREE.PerspectiveCamera(),pv=new THREE.Vector3(),FIT=[];
+  [-1,1].forEach(x=>[-1,1].forEach(z=>{FIT.push([x*9.25,0,z*9.25],[x*8.4,z<0?2.5:1.6,z*8.4]);}));
+  let fitKey='',fitD=30,fitOff=0,wantOff=0,off=0;
   function overview(w,h){
-    const vf=fovFor(w,h)*Math.PI/180,asp=w/h,t=Math.tan(vf/2),e=77*Math.PI/180;
-    // the whole slab (9.5 either side, a little more for the nearer edge and the corner props) must fit across the screen, in either orientation
-    const d=w<h?11.9/(t*asp):Math.max(12.3/t,11.9/(t*asp));
-    const lz=w<h?.6:1.5;wantLook.set(0,0,lz);wantPos.set(0,Math.sin(e)*d,Math.cos(e)*d+lz);
+    const e=61*Math.PI/180,portrait=w<h,key=w+'x'+h;
+    if(key!==fitKey){fitKey=key;
+      const top=portrait?96:74,bot=portrait?188:146,availH=Math.max(200,h-top-bot),availW=w-6;
+      probe.fov=fovFor(w,h);probe.aspect=w/h;probe.updateProjectionMatrix();
+      let d=34,mid=h/2;
+      for(let n=0;n<8;n++){probe.position.set(0,Math.sin(e)*d,Math.cos(e)*d);probe.lookAt(0,0,0);probe.updateMatrixWorld();
+        let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+        FIT.forEach(a=>{pv.set(a[0],a[1],a[2]).project(probe);const px=(pv.x+1)/2*w,py=(1-pv.y)/2*h;x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);});
+        mid=(y0+y1)/2;d*=Math.max((x1-x0)/availW,(y1-y0)/availH);}
+      fitD=d;fitOff=mid-(top+availH/2);}
+    wantLook.set(0,0,0);wantPos.set(0,Math.sin(e)*fitD,Math.cos(e)*fitD);wantOff=fitOff;
   }
-  let size=[w0,h0];
+  let size=[0,0];                                                   // unset, so the first frame applies the lens for this orientation
   function resize(){const w=Math.max(100,root.clientWidth),h=Math.max(100,root.clientHeight);if(w===size[0]&&h===size[1])return;size=[w,h];renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=fovFor(w,h);camera.updateProjectionMatrix();}
   function frame(dt,now){
     resize();
@@ -240,14 +255,15 @@ export function create(o){
       const h=st.focus,p=new THREE.Vector3(wx(h.x),0,wz(h.y));
       let d=st.hdg-hdg;d=Math.atan2(Math.sin(d),Math.cos(d));hdg+=d*Math.min(1,dt*3.2);
       const dx=Math.sin(hdg),dz=Math.cos(hdg),portrait=size[0]<size[1];
-      const back=portrait?6.8:6.2;wantPos.set(p.x-dx*back,2.55,p.z-dz*back);wantLook.set(p.x+dx*3.6,1.35,p.z+dz*3.6);
+      const back=portrait?6.8:6.2;wantPos.set(p.x-dx*back,2.55,p.z-dz*back);wantLook.set(p.x+dx*3.6,1.35,p.z+dz*3.6);wantOff=0;
     }else overview(size[0],size[1]);
-    const k=1-Math.pow(.0012,dt);camPos.lerp(wantPos,k);camLook.lerp(wantLook,k);
+    const k=1-Math.pow(.0012,dt);camPos.lerp(wantPos,k);camLook.lerp(wantLook,k);off+=(wantOff-off)*k;camera.setViewOffset(size[0],size[1],0,off,size[0],size[1]);
     camera.position.copy(camPos);
     if(st.bump>0){camera.position.lerp(camLook,st.bump*.05);}
     st.bump=Math.max(0,st.bump-.025);
     if(st.shakeT>0){st.shakeT-=.016;camera.position.x+=(Math.random()-.5)*.25;camera.position.y+=(Math.random()-.5)*.2;}
     camera.lookAt(camLook);
+    for(const g of lands)g.visible=Math.hypot(camera.position.x-g.position.x*1.4,camera.position.z-g.position.z*1.4)>4.6;   // a world the chase camera is inside would fill the screen
     // landmarks face the camera and fade when it is close
     for(const {g,m} of lms){g.quaternion.copy(camera.quaternion);const dd=Math.hypot(camera.position.x-g.position.x,camera.position.z-g.position.z);m.material.opacity=Math.max(0,Math.min(1,(dd-2.5)/4));g.visible=m.material.opacity>.02;}
     // arrows and landing rings
