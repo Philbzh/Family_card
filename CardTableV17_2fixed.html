@@ -3364,6 +3364,7 @@ button.bg-power-tokens.ready{border-color:var(--gold2);animation:bg-cell-call .9
 @keyframes rlbreath{50%{box-shadow:0 0 0 3px #2a2013,0 0 26px rgba(240,207,122,.55),0 10px 24px rgba(0,0,0,.65),inset 0 0 18px rgba(0,0,0,.7)}}
 .rl-roll:disabled{opacity:.5;cursor:default}
 .rl-rolltx{font:600 .8rem Cormorant,Georgia,serif;letter-spacing:.2em;text-transform:uppercase;color:#e6c36a}
+.rl-dn{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;margin-right:.5em;border-radius:.4em;background:#f1e6c8;color:#1a120a;font:700 1.05em Cinzel,Georgia,serif;box-shadow:0 0 0 2px #d7a845,0 0 14px rgba(215,168,69,.55);font-style:normal;vertical-align:middle}
 .rl-wait{padding:.55rem 1.2rem;border-radius:99px;background:rgba(10,9,8,.85);border:1px solid #6a5226;font:italic 500 1rem Cormorant,Georgia,serif;color:#e6d9b5}
 .rl-talk{position:absolute;left:.8rem;bottom:max(.8rem,env(safe-area-inset-bottom));z-index:7}
 .rl-talk summary{list-style:none;width:2.9rem;height:2.9rem;padding:.55rem;border-radius:50%;background:rgba(10,9,8,.85);border:1px solid #6a5226;cursor:pointer}
@@ -6600,7 +6601,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD = 520;
+const APP_BUILD = 521;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -37105,16 +37106,16 @@ function rRealmsTable(){
   // the die in its tray is the roll button
   let dock='';
   if(g&&g.winner==null){
-    if(botTurn||(!mine&&online))dock=`<div class="rl-wait">${botTurn?esc(p.name)+' is playing…':'Watching '+esc(p.name)+' play'}</div>`;
+    if(botTurn||(!mine&&online))dock=`<div class="rl-wait">${phase==='move'&&g.die?`<i class="rl-dn">${g.die}</i>`:''}${botTurn?esc(p.name)+' is playing…':'Watching '+esc(p.name)+' play'}</div>`;
     else if(phase==='roll')dock=`<button class="rl-roll" data-a="rlroll"${busy?' disabled':''} aria-label="Roll the die"><span class="rl-tray">${RL_ICON.die}</span><span class="rl-rolltx">${g.tries?'Try '+(g.tries+1)+' of 3':'Roll'}</span></button>`;
-    else dock=`<div class="rl-wait">Tap a figure with an arrow</div>`;
+    else dock=`<div class="rl-wait">${g.die?`<i class="rl-dn">${g.die}</i>`:''}Tap a figure with an arrow</div>`;
   }
   return`<div id="s-table" class="scr on game-realms">
     <div class="rl-screen">
       <div id="rl-stage"></div>
       <div class="rl-bar">
         <span class="rl-title">Hidden Realms</span>
-        <span class="rl-turn${mine&&!botTurn?' mine':''}">${avChar(p.avatar)} ${esc(p.name)}’s turn</span>
+        <span class="rl-turn${mine&&!botTurn?' mine':''}">${avChar(p.avatar)} ${online&&mine&&!botTurn?'Your turn':esc(p.name)+'’s turn'}</span>
         <span class="rl-ico">${rulesBtn()}${quitBtn()}${sndBtn()}</span>
       </div>
       <div class="rl-plaques">${plaques}</div>
