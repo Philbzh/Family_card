@@ -6604,7 +6604,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=526;
+const APP_BUILD=527;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -36878,12 +36878,13 @@ function rlAfterRender(){
   if(!G.rlPending&&!RLS.busy)RLS.shields(g);
   if(G.isOnline){
     // online the state object is new on every update: the stage is re-set only when it shows something else and no show is running
-    const sig=JSON.stringify(g.p);
+    const sig=JSON.stringify([g.colors,g.p,g.winner]);
     if(!G.rlPending&&!RLS.busy&&G.rlSig!==sig){RLS.sync(g);G.rlSig=sig;}
     if(!G.rlPending&&!RLS.busy&&g.phase==='move'&&g.winner==null&&isMyTurn())RLS.choose(rlRules().color(g),rlRules().moves(g,g.die),i=>rlPick(i));
     rlBotTick(g);
     return;
   }
+  G.rlSig=null;   // a local game moved the pieces: the next online game must be set afresh
   if(RLS.shown!==g){
     RLS.sync(g);
     if(g.phase==='move'&&g.winner==null&&!isBotPlayer(G.lp[g.turn]))RLS.choose(rlRules().color(g),rlRules().moves(g,g.die),i=>rlPick(i));
