@@ -6604,7 +6604,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=527;
+const APP_BUILD=528;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -37039,15 +37039,17 @@ let _rlChain=Promise.resolve();
 function rlPlayFx(rl){
   const fx=JSON.parse(JSON.stringify(rl.fx)),after=JSON.stringify(rl.p);
   G.rlPending=(G.rlPending||0)+1;
+  const actor=fx.move?fx.move.c:(fx.roll?fx.roll.by:null);
   _rlChain=_rlChain.then(async()=>{
     try{
+      G.rlShowC=actor;try{render();}catch(e){}   // while a show runs, the bar names who is shown acting, not whose turn it is next
       if(typeof RLS!=='undefined'&&RLS.mounted&&G.scr==='table'){
         RLS.snd=G.snd;
         if(fx.roll)await RLS.roll(fx.roll.n,fx.roll.by);
         if(fx.move)await RLS.move(fx.move);
       }
     }catch(e){}
-    G.rlSig=after;G.rlPending=Math.max(0,(G.rlPending||1)-1);
+    G.rlSig=after;G.rlPending=Math.max(0,(G.rlPending||1)-1);if(!G.rlPending)G.rlShowC=null;
     if(!G.rlPending){try{render();}catch(e){}}
   }).catch(()=>{});
 }
@@ -37117,8 +37119,9 @@ function rRealmsTable(){
   const online=G.isOnline,state=online?G.srv:null;
   const players=online?(state?.players||[]):G.lp;
   const g=online?state?.rl:G.rl;
-  const p=curPlayer();
-  const mine=isMyTurn();
+  let p=curPlayer();
+  let mine=isMyTurn();
+  if(online&&G.rlPending&&G.rlShowC!=null){const sp=players.find(x=>x.rlColor===G.rlShowC);if(sp){p=sp;mine=sp.id===G.myPid;}}
   const botTurn=!!(p&&(online?p.bot:isBotPlayer(p)));
   const phase=g?g.phase:'roll';
   const busy=!!G.rlBusy||!!G.rlPending||(typeof RLS!=='undefined'&&RLS.busy);
