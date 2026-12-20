@@ -368,7 +368,7 @@ function fxFrame(dt){
 function loop(now){
   requestAnimationFrame(loop);
   if(!st.root||!st.root.isConnected){st.last=now;return;}
-  const dt=Math.min(.05,(now-(st.last||now))/1000)*st.timeScale;st.last=now;
+  const dt=Math.min(.05,(now-(st.last||now))/1000)*st.timeScale*(st.speed||1);st.last=now;
   for(let i=st.tweens.length-1;i>=0;i--){const w=st.tweens[i];w.t+=dt;const k=Math.min(1,w.t/w.dur);w.fn(k);if(k>=1){st.tweens.splice(i,1);w.res();}}
   st.all.forEach((h,i)=>{if(!h.on)return;if(!h.moving){h.lift=st.choices.includes(h)?Math.abs(Math.sin(now/180+i))*26:Math.sin(now/420+i)*1.5;}place(h);});
   fieldsUpdate(dt);
@@ -569,6 +569,7 @@ window.RLS={debug:()=>({cur:{...st.cur},tgt:{...st.tgt},heading:st.heading}),mou
   get shown(){return st.g;},
   get mounted(){return !!(st.root&&st.root.isConnected);},
   set snd(v){st.snd=!!v;},
+  set speed(v){st.speed=v>1?v:1;},
   set fast(v){st.fast=!!v;},
   get follow(){return st.follow;},
   get gl(){return st.gl;}};
