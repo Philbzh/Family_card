@@ -15,7 +15,8 @@ let seed=7;const rand=(a=0,b=1)=>{seed=(seed*16807)%2147483647;return a+(b-a)*se
    Colours 0..3 clockwise: green, yellow, blue, red. */
 const LAST_TRACK=51,LAST=56;
 // everyone starts with all four figures on the plate: a six (three tries) brings the first one out
-function rlNew(colors,powers){return{colors,powers:!!powers,cap:[0,0,0,0],rev:[0,0,0,0],last:[-1,-1,-1,-1],sh:[0,1,2,3].map(()=>[0,0,0,0]),p:[0,1,2,3].map(()=>[-1,-1,-1,-1]),turn:0,die:0,phase:'roll',tries:0,winner:null};}
+function rlNew(colors,powers,quick){const g=rlNew0(colors,powers);if(quick)colors.forEach(c=>{g.p[c][0]=56;g.p[c][1]=55;});return g;}
+function rlNew0(colors,powers){return{colors,powers:!!powers,cap:[0,0,0,0],rev:[0,0,0,0],last:[-1,-1,-1,-1],sh:[0,1,2,3].map(()=>[0,0,0,0]),p:[0,1,2,3].map(()=>[-1,-1,-1,-1]),turn:0,die:0,phase:'roll',tries:0,winner:null};}
 const rlColor=g=>g.colors[g.turn];
 const rlField=(c,rel)=>rel>=0&&rel<=LAST_TRACK?(c*13+rel+51)%52:-1;   // the start field is the one just before the old start: index 51, 12, 25, 38 of the loop
 // the figures the roll `n` may move; a six must bring a figure out when one can come
