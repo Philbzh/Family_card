@@ -68,7 +68,7 @@ function rlNext(g){g.turn=(g.turn+1)%g.colors.length;g.phase='roll';g.tries=0;if
 // returns what happens: 'choose', 'again' (same player rolls once more) or 'pass'
 function rlRoll(g,n){
   if(g.winner!=null||g.phase!=='roll')return null;
-  g.die=n;
+  g.die=n;g.dieBy=rlColor(g);   // who rolled it, so the number stays on screen after the turn has passed
   if(rlMoves(g,n).length){g.phase='move';return'choose';}
   if(n===6)return'again';
   // nobody out on the track: three tries for a six
