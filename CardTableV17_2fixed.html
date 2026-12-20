@@ -3373,6 +3373,7 @@ button.bg-power-tokens.ready{border-color:var(--gold2);animation:bg-cell-call .9
 .rl-talk summary::-webkit-details-marker{display:none}
 .rl-talk[open]>:not(summary){position:absolute;left:0;bottom:3.4rem;width:min(90vw,26rem);background:rgba(10,9,8,.95);border:1px solid #6a5226;border-radius:1rem;padding:.4rem}
 .game-realms .rls-view{top:auto;bottom:max(.8rem,env(safe-area-inset-bottom));right:.8rem;min-height:2.9rem;border-radius:99px;padding:0 1rem;font:600 .72rem Cormorant,Georgia,serif;letter-spacing:.18em;text-transform:uppercase;display:flex;align-items:center;gap:.4rem;background:rgba(10,9,8,.85);border:1px solid #6a5226;color:#e6c36a}
+@media(max-width:560px){.rl-title{display:none}}
 @media(orientation:portrait){.rl-pl.c0{left:.5rem;top:4.2rem}.rl-pl.c1{right:.5rem;top:4.2rem}.rl-pl.c2{right:.5rem;bottom:4.7rem}.rl-pl.c3{left:.5rem;bottom:4.7rem}.rl-hint{bottom:9rem}.rl-pl{width:min(10.5rem,46vw)}}
 .rl-colav{width:2.2rem;height:2.2rem;flex:none;border-radius:50%;overflow:hidden;display:block}
 .rl-colav img,.rl-colav>*{width:100%!important;height:100%!important;object-fit:cover;display:block}
@@ -6603,7 +6604,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=524;
+const APP_BUILD=525;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -36841,6 +36842,7 @@ function rlPick(i){
 async function rlDoMove(i){
   const g=G.rl,pl=G.lp[g.turn];
   const r=rlRules().move(g,i);if(!r)return;
+  if(r.power)localStorage.setItem('ct_rl_tip','1');
   G.rlBusy=true;RLS.snd=G.snd;
   await RLS.move(r);
   G.lcur=g.turn;
@@ -37066,6 +37068,7 @@ function rlApplyRoll(state,n,keepOnly){
 function rlApplyMove(state,i,joinRoll){
   const g=state&&state.rl;if(!g||g.phase!=='move'||g.winner!=null)return false;
   const res=rlRules().move(g,i);if(!res)return false;
+  if(res.power)localStorage.setItem('ct_rl_tip','1');
   if(joinRoll&&g.fx&&g.fx.roll)g.fx.move=res;else{g.moves=(g.moves||0)+1;g.fx={roll:null,move:res};}
   rlAfterAction(state,res);return true;
 }
@@ -37111,6 +37114,7 @@ function rRealmsTable(){
   let hint=(online?state?.lastAct:G.llast)||'';
   if(online&&g&&g.phase==='move'&&!mine)hint=esc(p.name)+' is choosing a figure…';
   const cc=p?p.rlColor:null,anyOut=!!(g&&cc!=null&&g.p[cc].some(r=>r>=0));
+  if(!hint&&g&&g.powers&&!botTurn&&!localStorage.getItem('ct_rl_tip')&&(!online||mine))hint='Land exactly on a glowing star to wake its world’s power: Thorns, Starlight, Summon or Plunder.';
   if(!hint)hint=botTurn?esc(p.name)+' is thinking…':(!mine&&online)?'Waiting for '+esc(p.name)+'…':(anyOut?'Roll the die.':'Roll a six to bring a figure out. You have three tries.');
   // the players sit at their worlds: a plaque with the portrait, the name and four sockets that fill as figures come home
   const plaques=players.map(pl=>{
