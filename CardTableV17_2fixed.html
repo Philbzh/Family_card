@@ -6604,7 +6604,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=530;
+const APP_BUILD=531;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -32703,7 +32703,7 @@ function clBegin(g,cfg){
 function clWatch(g){return !!(g&&g.net&&G.isOnline&&g.cur&&g.curI!==g.net.seat);}
 function clHost(){return !!(G.isOnline&&G.srv&&G.srv.host===G.myPid);}
 function clSend(g,m,rep){
-  if(!g||!g.net||!G.isOnline)return;m.id=g.net.id;m.seat=g.net.seat;m.s=++g.net.sq;
+  if(!g||!g.net||!G.isOnline)return;m.id=g.net.id;m.seat=g.net.seat;m.s=++g.net.sq;m.n0=g.net.n0||(g.net.n0=Math.random().toString(36).slice(2,7));
   const go=()=>{try{if(_ch)_ch.send({type:'broadcast',event:'cl',payload:m});}catch(e){}};go();
   // a launch must not arrive late (the clay would start late); the results (a hit, the end of an event, the final scores) may, so they are repeated for longer
   if(rep)(m.k==='launch'?[300,900]:[300,900,2500,6000]).forEach(d=>setTimeout(()=>{if(G.cl===g)go();},d));
@@ -32718,7 +32718,8 @@ function clApplyLaunch(g,m){
 function clOnBroadcast(m){
   const g=G.cl;if(!g||!g.live||!g.net||!G.isOnline||!m||m.id!==g.net.id||m.seat===g.net.seat)return;
   const sp=ahPlayers(),sender=sp[m.seat];if(!sender)return;
-  if(m.k!=='sight'&&m.k!=='hello'){const key=m.seat+':'+m.s;if(g.net.seen[key])return;g.net.seen[key]=1;}
+  if(m.k!=='sight'&&m.k!=='hello'){const key=m.seat+':'+(m.n0||'')+':'+m.s;if(g.net.seen[key])return;g.net.seen[key]=1;}
+  if(m.k==='pos'){clCatchUp(g,m);return;}
   if(m.k==='go'){if(g.phase==='setup'&&sender.id===G.srv.host){g.net.cfg={disc:CL_DISC[m.disc]?m.disc:'trap',lv:CL_LV[m.lv]?m.lv:'sport',venue:CL_VENUES[m.venue]?m.venue:'golden',mix:!!m.mix,duel:!!m.duel,fin:!!m.fin};clBegin(g,g.net.cfg);clPaintOv(g);}}
   else if(m.k==='hello'){if(clHost()&&g.phase!=='setup'&&g.net.cfg)g.net.goUntil=Math.max(g.net.goUntil,g.t+3);}
   else if(g.duel){clDuelMsg(g,m);}
@@ -32730,6 +32731,29 @@ function clOnBroadcast(m){
   else if(m.k==='hit'){if(g.phase==='fly'){const c=g.clays[m.ci|0];if(c&&c.alive&&!c.broke){c.broke=true;c.alive=false;clBreak(g,c,m.ql==='c'?'c':'e');clSnd.hit(m.ql);}
     g.evRes[m.ci|0]={pts:+m.pts||0,q:m.ql==='c'?'c':'e',barrel:+m.b||1,first:!!m.f};if(g.clays[m.ci|0])clMaybeSlow(g,g.clays[m.ci|0]);}}
   else if(m.k==='evdone'){if(g.phase==='fly'||g.phase==='ready'||g.phase==='wait'){g.evRes=(m.rs||[]).slice(0,2).map(r=>(r&&r.pts>0)?{pts:Math.min(5,r.pts|0),q:r.ql==='c'?'c':'e',barrel:r.b|0,first:!!r.f}:null);if(!g.evRes.length)g.evRes=[null];clEventDone(g);}}
+}
+// The turns are counted on every device from passing messages, which are not sent again. A device that slept, reloaded or lost the line would
+// fall behind, and then each device waits for somebody else and nobody can shoot. So every device tells the others where it is, and one
+// that is behind jumps there.
+const clOpenPhase=p=>p==='hand'||p==='ready'||p==='wait'||p==='fly';
+const clPosOf=(res,bi,pi,ei)=>[res.reduce((a,r)=>a+r.length,0),bi,pi,ei];
+function clSendPos(g){clSend(g,{k:'pos',cfg:g.net.cfg,bi:g.bi,pi:g.pi,ei:g.ei,res:g.res,tot:g.tot,bonus:g.bonus,who:g.who,fin:g.fin,prog:g.fin?g.prog:null},false);}
+function clCatchUp(g,m){
+  const N=g.net,c=m.cfg;if(!c||!CL_DISC[c.disc]||!CL_LV[c.lv]||!Array.isArray(m.res)||m.res.length!==g.players.length||!Array.isArray(m.who))return;
+  const setup=g.phase==='setup';
+  if(!setup){
+    const a=clPosOf(m.res,m.bi|0,m.pi|0,m.ei|0),b=clPosOf(g.res,g.bi,g.pi,g.ei);let k=0;while(k<3&&a[k]===b[k])k++;
+    const own=!g.duel&&!clWatch(g)&&(g.phase==='wait'||g.phase==='fly');
+    if(g.over||own||a[k]<=b[k]){N.behind=0;return;}
+    if(++N.behind<2)return;   // twice in a row: a message that is merely on its way is not a lost one
+  }
+  N.behind=0;N.pend=null;
+  if(setup){N.cfg=c;clBegin(g,c);}
+  if(m.fin&&Array.isArray(m.prog)){g.fin=m.fin;g.prog=m.prog;}
+  g.bi=Math.max(0,Math.min(g.prog.length-1,m.bi|0));g.who=m.who;g.pi=Math.max(0,Math.min(g.who.length-1,m.pi|0));g.ei=Math.max(0,Math.min(clBlock(g).ev.length-1,m.ei|0));
+  g.res=m.res;g.tot=m.tot;g.bonus=m.bonus;g.clays=[];g.shots=[];
+  g.curI=g.duel?N.seat:g.who[g.pi];g.cur=g.players[g.curI];g.eye=clEye(g.disc,clBlock(g).st);
+  if(!g.duel&&g.ei===0){g.phase='hand';g.hand={at:g.t,bot:false};clPaintOv(g);}else clReadyStart(g);
 }
 function clNetFinish(g,c){
   if(g.netEnded||!G.srv)return;g.netEnded=true;
@@ -33161,6 +33185,7 @@ function clStep(g,dt){
   // the cloud of fragments and smoke
   for(const q of g.parts){q.l+=dt;q.p[0]+=q.v[0]*dt;q.p[1]+=q.v[1]*dt;q.p[2]+=q.v[2]*dt;if(q.k!=='p')q.v[1]-=9.8*dt;q.v[0]*=1-1.6*dt;q.v[2]*=1-1.6*dt;}for(let i=g.parts.length-1;i>=0;i--)if(g.parts[i].l>=g.parts[i].life)g.parts.splice(i,1);
   if(g.net&&G.isOnline){const N=g.net;
+    if(N.cfg&&clOpenPhase(g.phase)&&g.t-(N.posAt||0)>2){N.posAt=g.t;clSendPos(g);}
     if(g.phase==='setup'&&!clHost()&&g.t-N.helloAt>2){N.helloAt=g.t;clSend(g,{k:'hello'},false);}
     if(clHost()&&N.cfg&&g.t<N.goUntil&&g.t-N.goAt>1.2){N.goAt=g.t;clSend(g,{k:'go',disc:N.cfg.disc,lv:N.cfg.lv,venue:N.cfg.venue,mix:N.cfg.mix?1:0,duel:N.cfg.duel?1:0,fin:N.cfg.fin?1:0},false);}
     if(g.cur&&!clWatch(g)&&!g.duel&&(g.phase==='ready'||g.phase==='wait'||g.phase==='fly')&&g.t-N.sightAt>.1&&(Math.abs(g.yaw-(N.ly||0))>.0012||Math.abs(g.pitch-(N.lp||0))>.0012||g.t-N.sightAt>.5)){N.sightAt=g.t;N.ly=g.yaw;N.lp=g.pitch;clSend(g,{k:'sight',y:clR(g.yaw),p:clR(g.pitch)},false);}

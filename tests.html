@@ -5799,6 +5799,23 @@ async function runPresentation(A,W,frame){
     check('the white ball never starts on top of another ball',Math.hypot(a.x-250,a.y-740)>=2.2*PL.R);
     check('in Blackball the free place is inside the D',Math.hypot(b.x-250,b.y-740)>=2.2*PL.R&&b.y>=740&&Math.hypot(b.x-250,b.y-740)<=90);
   });
+  suite('Clay online: a device that fell behind catches up',()=>{
+    const F=n=>W.eval(n),G=()=>F('G'),k0=[G().isOnline,G().srv,G().myPid,G().cl];
+    try{
+      const g0=G();g0.isOnline=true;g0.myPid='g';g0.srv={phase:'game',gameId:'clay',host:'h',players:[{id:'h',name:'Mum'},{id:'g',name:'Son'}],ah:{id:'c9'}};
+      F('clStop')();const g=F('clNew')();g0.cl=g;
+      const z={pts:0,q:'x',barrel:0,first:false},pos=s=>({k:'pos',id:'c9',seat:0,s,cfg:{disc:'trap',lv:'sport',venue:'golden'},bi:0,pi:1,ei:0,res:[[z,z,z,z,z],[]],tot:[0,0],bonus:[0,0],who:[0,1],fin:null,prog:null});
+      F('clOnBroadcast')(pos(1));
+      check('a reloaded device goes straight to the shooter the others are at, so somebody can shoot',g.phase==='hand'&&g.curI===1&&g.res[0].length===5&&!F('clWatch')(g));
+      g.res=[[z],[]];g.pi=0;g.curI=0;g.phase='result';
+      F('clOnBroadcast')(pos(2));
+      check('one position ahead is not yet taken (the message may only be on its way)',g.curI===0);
+      F('clOnBroadcast')(pos(3));
+      check('the second one is: the device that slept is back in step',g.curI===1&&g.res[0].length===5);
+      g.phase='fly';g.res=[[z],[]];F('clOnBroadcast')(pos(4));F('clOnBroadcast')(pos(5));
+      check('your own shot in the air is never pulled away',g.phase==='fly'&&g.res[0].length===1);
+    }finally{const g=G();try{F('clStop')();}catch(e){}g.isOnline=k0[0];g.srv=k0[1];g.myPid=k0[2];g.cl=k0[3];}
+  });
   suite('Pinball: the classic table',()=>{
     const F=n=>W.eval(n),G=()=>F('G');
     const k0=[G().isOnline,G().selGame,G().lp,G().scr,G().pb];
