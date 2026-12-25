@@ -2653,6 +2653,9 @@ button.mh-col.no{cursor:not-allowed;opacity:.55;}
 .dw-lvl.on{color:var(--gold2);background:rgba(212,168,67,.18);border-color:rgba(212,168,67,.6);}
 .dw-choices{display:flex;flex-direction:column;gap:.5rem;width:100%;max-width:26rem;}
 .dw-choice{font:inherit;font-family:var(--serif);font-size:1.3rem;font-weight:700;color:var(--gold2);background:rgba(255,255,255,.06);border:1px solid rgba(242,149,76,.5);border-radius:14px;padding:.85rem 1rem;cursor:pointer;min-height:52px;word-break:break-word;}
+.ev-card{margin:0 .9rem 1rem;padding:.9rem 1rem;border-radius:16px;border:1px solid rgba(230,195,106,.32);background:rgba(255,255,255,.04);}
+.ev-card .v10-side-card-title{font-family:var(--serif);font-size:1.15rem;font-weight:700;color:var(--gold2);margin-bottom:.35rem;}
+.dw-x2{font-size:.62em;vertical-align:middle;border:1px solid currentColor;border-radius:8px;padding:.05rem .35rem;margin-left:.35rem;opacity:.9;}
 .dw-choice:active{background:rgba(242,149,76,.2);}
 .dw-result{margin:.8rem auto 0;max-width:420px;}
 .dw-close{color:#f2954c;font-weight:700;font-size:.72rem;}
@@ -6604,7 +6607,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=534;
+const APP_BUILD=535;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -7379,6 +7382,32 @@ function tonightHomeHTML(){
   const sm=tonightSummary();if(!sm)return'';
   const next=tonightNext(2);
   return`<div class="v10-section v10-tonight-m"><div class="v10-section-title">Tonight at Our Table</div></div><div class="v10-tonight-m" style="padding:0 1.1rem;"><div class="panel tn-end"><div class="tn-line">${sm.games} game${sm.games>1?'s':''} · ${tonightLine(sm)}</div>${next.length?`<div class="tn-next"><div class="tn-nlbl">PLAY NEXT?</div><div class="tn-nrow">${next.map(g=>`<button class="btn btn-ghost btn-sm" data-a="pick" data-gid="${g.id}">${g.icon} ${esc(g.name)} <small>${esc(g.dur||'')}</small></button>`).join('')}</div></div>`:''}</div></div>`;
+}
+// A family evening: from the moment it is started, every finished game on this table counts, whatever the game. The one with the most wins
+// takes the evening. It is worked out from the game history, so nothing extra has to be saved during the games.
+function evGet(){try{const e=JSON.parse(localStorage.getItem('ct_evening')||'null');return e&&e.tc===tableCode()&&Date.now()-e.start<20*36e5?e:null;}catch(e){return null;}}
+function evStandings(history,start){
+  const by={};let games=0;
+  history.forEach(h=>{
+    if(!(Date.parse(h.date)>=start))return;games++;
+    (h.players||[]).forEach(n=>{if(!by[n])by[n]={name:n,wins:0,played:0};by[n].played++;if(h.winner===n)by[n].wins++;});
+  });
+  return{games,rows:Object.values(by).sort((a,b)=>b.wins-a.wins||a.played-b.played||String(a.name).localeCompare(String(b.name)))};
+}
+function evStart(){try{localStorage.setItem('ct_evening',JSON.stringify({start:Date.now(),tc:tableCode()}));}catch(e){}render();}
+function evEnd(){
+  const e=evGet();if(!e)return;const s=evStandings(getHistory(),e.start),top=s.rows.length?s.rows[0].wins:0,champs=top?s.rows.filter(r=>r.wins===top).map(r=>r.name):[];
+  try{localStorage.removeItem('ct_evening');}catch(x){}
+  render();
+  toast(champs.length?'🏆 '+champs.join(' and ')+(champs.length>1?' share':' wins')+' the evening with '+top+(top===1?' win':' wins')+'!':'The evening is over. No winner this time.');
+}
+function evHTML(history){
+  const e=evGet();
+  if(!e)return`<div class="ev-card"><div class="v10-side-card-title">Family evening</div><div class="v10-moment-empty">Play any games you like. The most wins takes the evening.</div><button class="btn btn-gold btn-full" data-a="ev-start" style="margin-top:.7rem;">🏆 Start an evening</button></div>`;
+  const s=evStandings(history,e.start);
+  return`<div class="ev-card"><div class="v10-side-card-title">Family evening · ${s.games} ${s.games===1?'game':'games'}</div>
+    ${s.rows.length?s.rows.map((r,i)=>`<div style="display:flex;justify-content:space-between;gap:.6rem;padding:.25rem 0;"><span>${r.wins&&r.wins===s.rows[0].wins?'👑':(i+1)+'.'} ${esc(r.name)}</span><span>${r.wins} won · ${r.played} played</span></div>`).join(''):'<div class="v10-moment-empty">No game finished yet.</div>'}
+    <button class="btn btn-ghost btn-full" data-a="ev-end" style="margin-top:.7rem;">Finish and crown the winner</button></div>`;
 }
 function tonightStats(){
   const todayStr=new Date().toDateString();
@@ -25811,6 +25840,24 @@ const DW_HARD_EN=['democracy','jealousy','deja vu','procrastination','gravity','
 const DW_HARD_DE=['Demokratie','Eifersucht','Deja-vu','Aufschieberitis','Schwerkraft','Inflation','Albtraum','Klatsch','peinliche Stille','Gruppenzwang','Abgabetermin','Zeitreise','Tagtraum','Pech','Fake News','Smalltalk','Homeoffice','Burnout','erstes Date','Lampenfieber','Straßenwut','kalte Füße','Schlafwandeln','Jetlag','Midlife-Crisis','Blind Date','grüner Daumen','Stubenhocker','Berufsverkehr','Powernap','Dreiecksbeziehung','Gänsehaut','Fotobomber','Gruppenchat','Zeitlupe','Feueralarm','Identitätskrise','Feierabend','Elefant im Porzellanladen','ein Kinderspiel','unter dem Wetter','Schäfchen zählen','schwarzes Schaf','Notlüge','tickende Zeitbombe','Schneeballeffekt','Dominoeffekt','Hamsterrad','Schnitzeljagd','Kopfkino','Nostalgie','Freiheit','Karma','Ironie','Sarkasmus','Optimismus','Pessimismus','Neugier','Geduld','Mut','Rache','Verrat','Treue','Ehrgeiz','Kreativität','Intuition','Charisma','gesunder Menschenverstand','Selbstbeherrschung','Heimweh','Fernweh','Stress','Langeweile','Einsamkeit','Fremdschämen','Erleichterung','Spannung','Chaos','Stille','Versuchung','Zufall','Schicksal','Wunder','Illusion','Widerspruch','Evolution','Elektrizität','Magnetismus','Reibung','Mülltrennung','Umweltverschmutzung','Klimawandel','Dürre','Fotosynthese','Winterschlaf','Vogelzug','Tarnung','Verwandlung','Instinkt','Echo','Spiegelbild','Schatten','Horizont','Unendlichkeit','Ewigkeit','Erinnerung','Fantasie','Traumberuf','Ruhestand','Beförderung','Arbeitslosigkeit','Überstunden','Bürokratie','Papierkram','Steuererklärung','Hypothek','Pleite','Monopol','Schwarzmarkt','Schnäppchen','Werbung','Propaganda','Zensur','Privatsphäre','Wahlkampf','Demonstration','Streik','Revolution','Friedensvertrag','Diplomatie','Gerechtigkeit','Alibi','Erpressung','Fälschung','Schmuggel','Augenzeuge','Schlupfloch','Verschwörung','Spionage','Whistleblower','Ideensammlung','Teamarbeit','Multitasking','Kontrollwahn','Vitamin B','Vorstellungsgespräch','erster Eindruck','Wirtschaftskriminalität','Cliffhanger','Wendepunkt','Spoiler','Zugabe','Generalprobe','Improvisation','Autogramm','Paparazzi','roter Teppich','Stuntdouble','Happy End','Liebe auf den ersten Blick','Fernbeziehung','Silberhochzeit','Generationenkonflikt','Familientreffen','Geschwisterstreit','leeres Nest','Einweihungsparty','Frühjahrsputz','gute Vorsätze','Überraschungsparty','Nachtschicht','Schlummertaste','Fressnarkose','Zuckerschock','Magenknurren','Muskelkrampf','Phantomvibration','Ohrwurm','Zungenbrecher','Insiderwitz','Dauerwitz','Pokerface','Hundeblick','Krokodilstränen','die kalte Schulter','Zweifel','Sprung ins Ungewisse','das Fass läuft über','Teufelskreis','Bauchgefühl','Schreibblockade','Tunnelblick','Kulturschock','Galgenhumor','Naschkatze','Löffelliste','Komfortzone','heimliches Laster','Mitternachtssnack','Schaufensterbummel','aus dem Nähkästchen plaudern','Hals- und Beinbruch','alle Jubeljahre','die Katze im Sack','ins Bett fallen','ein Vermögen kosten','Sankt Nimmerleinstag','auf dem Holzweg','in den sauren Apfel beißen','Nachteule','Morgenmuffel','Öl ins Feuer gießen','Pechvogel','das Sahnehäubchen','Spitze des Eisbergs','Nadel im Heuhaufen','zwei linke Füße','Leiche im Keller','Luftschlösser bauen','auf dünnem Eis','Dachschaden','Glück im Unglück','Tomaten auf den Augen','Eiertanz','wer zuletzt lacht','Mitläufer','Strippenzieher','fünftes Rad am Wagen','Spielverderber','Tollpatsch','Pünktlichkeit','künstliche Intelligenz','Cybermobbing','Handysucht','Passwort','Softwareupdate','Akku leer','Autokorrektur','Bildschirmzeit','Influencer'];
 // Which words a table draws from: the everyday list, the hard list, or both, plus anything the family
 // has added themselves (in-jokes, names, places). Custom words are trimmed, de-duplicated and capped.
+// Themed packs, and the choice between an everyday word and a hard one that counts double.
+const DW_THEMES_EN={animals:['elephant','giraffe','penguin','kangaroo','octopus','crocodile','owl','hedgehog','flamingo','sloth','platypus','chameleon','walrus','narwhal','seahorse','scorpion','peacock','pelican','llama','camel','meerkat','rhinoceros','squirrel','jellyfish','beaver','raccoon','toucan','ostrich','dragonfly','ladybug','caterpillar','woodpecker','gorilla','swan','bat','lobster','snail','porcupine','skunk','otter'],food:['pizza','spaghetti','sushi','popcorn','pancake','waffle','pretzel','croissant','doughnut','lollipop','cheeseburger','hot dog','ice cream','birthday cake','watermelon','pineapple','avocado','broccoli','mushroom','chili pepper','cotton candy','fortune cookie','gingerbread man','cheese fondue','sandwich','chewing gum','banana split','fried egg','spring roll','kebab','lasagne','muffin','candy cane','coconut','pumpkin','carrot','strawberry','honey','soup','salad'],stories:['Cinderella','Pinocchio','Little Red Riding Hood','Robin Hood','Dracula','Frankenstein','Sherlock Holmes','Tarzan','King Kong','Godzilla','Snow White','Sleeping Beauty','Rapunzel','Hansel and Gretel','the three little pigs','Peter Pan','Aladdin','Sinbad','Zorro','Moby Dick','Alice in Wonderland','Don Quixote','Romeo and Juliet','the frog prince','mermaid','pirate','wizard','vampire','werewolf','unicorn','phoenix','cyclops','Medusa','dragon','knight','genie','witch','troll','mummy','superhero'],holidays:['Christmas tree','Santa Claus','reindeer','snowman','sleigh','advent calendar','candle','present','gingerbread house','mistletoe','Easter bunny','Easter egg','Halloween','pumpkin lantern','ghost','fireworks','champagne','birthday party','wedding','carnival','costume','parade','sandcastle','suitcase','passport','beach umbrella','campfire','tent','sunburn','snowball fight','ice skating','sledge','Advent wreath','nutcracker','stocking','confetti','balloon','maypole','honeymoon','postcard'],sport:['football','tennis','golf','skiing','snowboarding','surfing','archery','fencing','volleyball','basketball','bowling','darts','billiards','boxing','sumo wrestling','figure skating','bobsled','curling','pole vault','high jump','hurdles','marathon','weightlifting','water polo','table tennis','badminton','rowing','sailing','climbing','parachute','bungee jumping','tug of war','gymnastics','diving','horse riding','cycling','ice hockey','rugby','judo','yoga']};
+const DW_THEMES_DE={animals:['Elefant','Giraffe','Pinguin','Känguru','Krake','Krokodil','Eule','Igel','Flamingo','Faultier','Schnabeltier','Chamäleon','Walross','Narwal','Seepferdchen','Skorpion','Pfau','Pelikan','Lama','Kamel','Erdmännchen','Nashorn','Eichhörnchen','Qualle','Biber','Waschbär','Tukan','Vogel Strauß','Libelle','Marienkäfer','Raupe','Specht','Gorilla','Schwan','Fledermaus','Hummer','Schnecke','Stachelschwein','Stinktier','Otter'],food:['Pizza','Spaghetti','Sushi','Popcorn','Pfannkuchen','Waffel','Brezel','Croissant','Berliner','Lutscher','Cheeseburger','Currywurst','Eiscreme','Geburtstagskuchen','Wassermelone','Ananas','Avocado','Brokkoli','Pilz','Peperoni','Zuckerwatte','Glückskeks','Lebkuchenmann','Käsefondue','Sandwich','Kaugummi','Bananensplit','Spiegelei','Frühlingsrolle','Döner','Lasagne','Muffin','Zuckerstange','Kokosnuss','Kürbis','Karotte','Erdbeere','Honig','Suppe','Salat'],stories:['Aschenputtel','Pinocchio','Rotkäppchen','Robin Hood','Dracula','Frankenstein','Sherlock Holmes','Tarzan','King Kong','Godzilla','Schneewittchen','Dornröschen','Rapunzel','Hänsel und Gretel','die drei kleinen Schweinchen','Peter Pan','Aladdin','Sindbad','Zorro','Moby Dick','Alice im Wunderland','Don Quijote','Romeo und Julia','Froschkönig','Meerjungfrau','Pirat','Zauberer','Vampir','Werwolf','Einhorn','Phönix','Zyklop','Medusa','Drache','Ritter','Flaschengeist','Hexe','Troll','Mumie','Superheld'],holidays:['Tannenbaum','Weihnachtsmann','Rentier','Schneemann','Schlitten','Adventskalender','Kerze','Geschenk','Lebkuchenhaus','Mistelzweig','Osterhase','Osterei','Halloween','Kürbislaterne','Gespenst','Feuerwerk','Sekt','Geburtstagsfeier','Hochzeit','Karneval','Kostüm','Umzug','Sandburg','Koffer','Reisepass','Sonnenschirm','Lagerfeuer','Zelt','Sonnenbrand','Schneeballschlacht','Schlittschuhlaufen','Rodeln','Adventskranz','Nussknacker','Nikolausstiefel','Konfetti','Luftballon','Maibaum','Flitterwochen','Postkarte'],sport:['Fußball','Tennis','Golf','Skifahren','Snowboarden','Surfen','Bogenschießen','Fechten','Volleyball','Basketball','Bowling','Dartspiel','Billard','Boxen','Sumoringen','Eiskunstlauf','Bobfahren','Eisstockschießen','Stabhochsprung','Hochsprung','Hürdenlauf','Marathon','Gewichtheben','Wasserball','Tischtennis','Federball','Rudern','Segeln','Klettern','Fallschirm','Bungeespringen','Tauziehen','Turnen','Tauchen','Reiten','Radfahren','Eishockey','Rugby','Judo','Yoga']};
+const DW_THEME_NAMES={all:'Everything',animals:'Animals',food:'Food',stories:'Stories',holidays:'Holidays',sport:'Sport'};
+function dwThemeOf(v){return Object.prototype.hasOwnProperty.call(DW_THEME_NAMES,v)?v:'all';}
+function dwTheme(){return dwThemeOf(G.dwTheme||(function(){try{return localStorage.getItem('ct_dw_theme');}catch(e){return null;}})());}
+function dwSetTheme(t){dwReadOptions();G.dwTheme=dwThemeOf(t);try{localStorage.setItem('ct_dw_theme',G.dwTheme);}catch(e){}render();}
+function dwIsHard(w){return DW_HARD_EN.indexOf(w)>=0||DW_HARD_DE.indexOf(w)>=0;}
+// The three words to pick from. A theme draws from its pack (and the family's own words). Otherwise a Mixed table is always offered one
+// everyday word and two hard ones, so there is a real choice; Everyday and Hard draw from their own list.
+function dwOffer(level,lang,custom,theme,used){
+  const seen=dwSeen(),pick=(pool,n)=>dwPickChoices(dwFresh(pool,seen),used,n);
+  let out;
+  if(dwThemeOf(theme)!=='all')out=pick((lang==='de'?DW_THEMES_DE:DW_THEMES_EN)[theme].concat(custom||[]),3);
+  else if(level==='mixed'){out=pick(dwPool('easy',lang,custom),1);out=out.concat(pick(dwPool('hard',lang,[]).filter(w=>out.indexOf(w)<0),2));}
+  else out=pick(dwPool(level,lang,custom),3);
+  dwRemember(out);return out;
+}
 function dwCustomList(text){
   const seen=new Set(),out=[];
   String(text==null?'':text).split(/[,;\n]+/).forEach(w=>{
@@ -25928,7 +25975,7 @@ function dwBuildRound(players,drawerIdx,credited,word,times){
     if(i===drawerIdx||!(i>=0&&i<n)||seen.has(i))return;
     seen.add(i);order.push(i);tt.push(times?times[j]:undefined);
   });
-  const deltas=dwRoundScores(drawerIdx,order,n,tt),best=Math.max(...deltas);
+  const times2=dwIsHard(word)?2:1,deltas=dwRoundScores(drawerIdx,order,n,tt).map(d=>d*times2),best=Math.max(...deltas);
   const rows=players.map((p,i)=>({i,id:p.id,name:p.name,avatar:p.avatar,delta:deltas[i],total:(p.totalScore||0)+deltas[i],isWinner:best>0&&deltas[i]===best}))
     .sort((a,b)=>b.delta-a.delta||b.total-a.total);
   const artist=players[drawerIdx],got=order.map(i=>players[i].name);
@@ -25944,7 +25991,7 @@ function lDealDrawit(){
   // bumps it -- so round 1 is the only time the used-word list should start fresh.
   if((G.lround||1)<=1||!Array.isArray(G.dwUsed))G.dwUsed=[];
   if((G.lround||1)<=1||!G.dwMode)G.dwMode=dwMatchMode();
-  const choices=dwPickChoices(dwFresh(dwPool(dwLevel(),dwLang(),dwCustomList(dwCustomText())),dwSeen()),G.dwUsed,3);dwRemember(choices);
+  const choices=dwOffer(dwLevel(),dwLang(),dwCustomList(dwCustomText()),dwTheme(),G.dwUsed);
   const drawerIdx=mod(G.lstart,G.lp.length);
   G.dw={drawerIdx,word:null,choices,phase:'reveal',wordShown:false,strokes:[],credited:[],times:[],startedAt:null,endsAt:null,color:DW_COLORS[0],size:DW_SIZES[1]};
   G.lcur=drawerIdx;G.lres=null;G.llast='';
@@ -25986,8 +26033,10 @@ function dwOptionsHTML(){
   const mm=dwMatchMode(),mbtn=(v,t)=>`<button class="dw-lvl${mm===v?' on':''}" data-a="dw-match" data-m="${v}">${t}</button>`;
   return`<div class="panel"><div class="panel-lbl">Match length</div>
     <div class="dw-lvls">${mbtn('open','Open')}${mbtn('1','Everyone once')}${mbtn('2','Twice')}${mbtn('score','First to '+DW_SCORE_TARGET)}</div>
-    <div class="panel-lbl" style="margin-top:.9rem;">Words</div>
+    <div class="panel-lbl" style="margin-top:.9rem;">Words <span style="opacity:.7;text-transform:none;">(a hard word counts double)</span></div>
     <div class="dw-lvls">${btn('easy','Everyday')}${btn('mixed','Mixed')}${btn('hard','Hard')}</div>
+    <div class="panel-lbl" style="margin-top:.9rem;">Theme</div>
+    <div class="dw-lvls" style="flex-wrap:wrap;">${Object.keys(DW_THEME_NAMES).map(k=>`<button class="dw-lvl${dwTheme()===k?' on':''}" data-a="dw-theme" data-t="${k}">${DW_THEME_NAMES[k]}</button>`).join('')}</div>
     <div style="font-size:.68rem;color:var(--paper3);margin:.7rem 0 .3rem;">Your own words (optional — names, places, in-jokes), separated by commas</div>
     <textarea class="inp" id="dw-custom" rows="2" maxlength="600" placeholder="Oma's garden, Anna's bike, …" style="width:100%;resize:vertical;">${esc(dwCustomText())}</textarea></div>`;
 }
@@ -26241,9 +26290,9 @@ function dwAfterRender(){
 // get-ready countdown, then the round timer. The word stays null until it is picked.
 function oDwNewRound(rs,players,round,drawerIdx,used,lang){
   const level=rs.dwLevel==='hard'||rs.dwLevel==='mixed'?rs.dwLevel:'easy',custom=Array.isArray(rs.dwCustom)?rs.dwCustom:[];
-  const choices=dwPickChoices(dwFresh(dwPool(level,lang,custom),dwSeen()),used||[],3);dwRemember(choices);
+  const theme=dwThemeOf(rs.dwTheme),choices=dwOffer(level,lang,custom,theme,used||[]);
   const match=DW_MATCHES.indexOf(rs.dwMatch)>=0?rs.dwMatch:'open';
-  return{phase:'game',gameId:'drawit',host:rs.host,hr:rs.hr||G.hr,players,curIdx:drawerIdx,dwLang:lang,dwLevel:level,dwCustom:custom,dwMatch:match,
+  return{phase:'game',gameId:'drawit',host:rs.host,hr:rs.hr||G.hr,players,curIdx:drawerIdx,dwLang:lang,dwLevel:level,dwCustom:custom,dwTheme:theme,dwMatch:match,
     dw:{rid:round+'-'+Date.now(),word:null,choices,used:used||[],phase:'choosing',pickBy:Date.now()+DW_PICK_MS,readyAt:null,endsAt:null,
       strokes:[],q:0,guesses:[],credited:[],creditedAt:[]},
     winner:null,winnerName:null,winnerAv:null,roundResult:null,matchOver:false,lastAct:'',round,_ts:Date.now()};
@@ -31791,6 +31840,7 @@ function rHome(){
         </div>
         ${feltPickerHTML}
         ${continueCard}
+        ${evHTML(history)}
         ${homeFamilyHTML(history)}
         ${homeFavsHTML(history)}
         ${homeRoomsHTML()}
@@ -35957,7 +36007,7 @@ function oStartGame(rs){
       if(rs.gameId==='drawit'){
         const players=rs.players.slice(0,6).map(p=>({...p,totalScore:0,roundsWon:0}));
         dwReadOptions();
-        const gs=oDwNewRound({...rs,dwLevel:dwLevel(),dwCustom:dwCustomList(dwCustomText()),dwMatch:dwMatchMode()},players,1,rnd(0,players.length-1),[],dwLang());
+        const gs=oDwNewRound({...rs,dwLevel:dwLevel(),dwCustom:dwCustomList(dwCustomText()),dwTheme:dwTheme(),dwMatch:dwMatchMode()},players,1,rnd(0,players.length-1),[],dwLang());
         G.srv=gs;dbWrite(G.roomId,gs).then(()=>{G.gp++;localStorage.setItem('ct_gp',G.gp);});
         return;
       }
@@ -37324,7 +37374,7 @@ function dwToolsHTML(g){
   return`<div class="dw-tools">${swatches}${eraser}${sizes}<button class="dw-tool" data-a="dw-undo" aria-label="Undo last stroke">↩</button><button class="dw-tool" data-a="dw-clear" aria-label="Clear the canvas">🗑</button></div>`;
 }
 function dwChoicesHTML(choices){
-  return`<div class="dw-choices">${(choices||[]).map((w,i)=>`<button class="dw-choice" data-a="dw-pick" data-i="${i}">${esc(w)}</button>`).join('')}</div>`;
+  return`<div class="dw-choices">${(choices||[]).map((w,i)=>`<button class="dw-choice" data-a="dw-pick" data-i="${i}">${esc(w)}${dwIsHard(w)?' <span class="dw-x2">×2</span>':''}</button>`).join('')}</div>`;
 }
 function dwStandingsHTML(state){
   const credited=(state.dw&&state.dw.credited)||[],artistIdx=state.curIdx||0;
@@ -39305,6 +39355,7 @@ document.addEventListener('click',e=>{
   else if(a==='dw-end'){G.isOnline?oDwFinalize():dwEndRound();}
   else if(a==='dw-pick'){G.isOnline?oDwPick(+t.getAttribute('data-i')):dwPick(+t.getAttribute('data-i'));}
   else if(a==='dw-level'){dwSetLevel(t.getAttribute('data-l'));}
+  else if(a==='dw-theme'){dwSetTheme(t.getAttribute('data-t'));}
   else if(a==='dw-match'){dwSetMatch(t.getAttribute('data-m'));}
   else if(a==='dw-guess'){dwSubmitGuess();}
   else if(a==='ld-face'){ldSelect('face',t.getAttribute('data-f'));}
@@ -39528,6 +39579,8 @@ document.addEventListener('click',e=>{
   else if(a==='color'){G.isOnline?oSuit(t.getAttribute('data-c')):lColor(t.getAttribute('data-c'));}
   else if(a==='mau'){G.isOnline?oMauBtn():lMauBtn();}
   else if(a==='snapshot'){document.getElementById('snap-input')?.click();}
+  else if(a==='ev-start'){evStart();}
+  else if(a==='ev-end'){evEnd();}
   else if(a==='digest'){
     const data=digestData();
     if(!data){toast('No games played today yet — play a round first!');return;}

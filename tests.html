@@ -2245,6 +2245,19 @@ function run(A,W){
     const left=F(pool,pool.slice());
     check('when everything has been offered, the longest ago come back first',left.length===30&&left[0]==='w0'&&left.indexOf('w99')<0);
   });
+  suite('Draw-it — themes and hard words; family evening',()=>{
+    const offer=W.eval('dwOffer'),hard=W.eval('dwIsHard');
+    const m=offer('mixed','en',[],'all',[]);
+    check('a Mixed table is offered one everyday word and two hard ones',m.length===3&&m.filter(hard).length===2,m.join(', '));
+    const th=W.eval('DW_THEMES_EN.animals'),t=offer('mixed','en',[],'animals',[]);
+    check('a theme offers only its own words',t.length===3&&t.every(w=>th.includes(w)));
+    check('every theme has at least 40 words in both languages',W.eval("['DW_THEMES_EN','DW_THEMES_DE']").every(n=>Object.values(W.eval(n)).every(l=>l.length>=40&&new Set(l).size===l.length)));
+    const P=n=>({name:n,avatar:A.AVATARS[0],totalScore:0});
+    eq('a hard word counts double',A.dwBuildRound([P('A'),P('B')],0,[1],A.DW_HARD_EN[0]).deltas,A.dwBuildRound([P('A'),P('B')],0,[1],'Zelt').deltas.map(d=>d*2));
+    const ev=W.eval('evStandings'),g=(w,d)=>({winner:w,players:['A','B'],date:new Date(d).toISOString()});
+    const r=ev([g('B',5000),g('B',4000),g('A',3000),g('A',10)],1000);
+    eq('the evening counts only games since it started, most wins first',[r.games,r.rows.map(x=>x.name+x.wins)],[3,['B2','A1']]);
+  });
   suite('Draw-it — scoring',()=>{
     eq('first correct guesser earns 3',A.dwGuessPoints(0),3);
     eq('second earns 2',A.dwGuessPoints(1),2);
@@ -2547,7 +2560,7 @@ function run(A,W){
             order.push(order.shift());}
           if(JSON.stringify(A.G.dw.credited)!==JSON.stringify(order))note('credit order was not tap order');
           if(A.G.dw.times.length!==order.length)note('credit timings out of step with credits');
-          const expected=A.dwRoundScores(dw.drawerIdx,order,n,A.G.dw.times.slice());
+          const expected=A.dwRoundScores(dw.drawerIdx,order,n,A.G.dw.times.slice()).map(d=>d*(W.dwIsHard(A.G.dw.word)?2:1));
           const drawn=A.G.dw.strokes;
           click('[data-a="dw-end"]');
           if(A.G.scr!=='roundend'||!A.G.lres){note('ending the round did not reach the round-result screen');break;}
