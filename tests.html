@@ -5832,6 +5832,13 @@ async function runPresentation(A,W,frame){
     check('a device that was reloaded takes over at once',behind({phase:'setup',net:{}},[9],[0],false)===true);
     check('all three games send their place and listen for it',['ps','bl','ac'].every(k=>String(F(k+'OnBroadcast')).indexOf("m.k==='pos'")>=0&&String(F(k+'Step')).indexOf("k:'pos'")>=0));
   });
+  suite('Booths and Pinball online: a missed hand-over is made up',()=>{
+    const take=W.eval('netTurnTake'),g=(turn,hc)=>({turn,net:{seat:1,hc,src:'a',lastI:5}});
+    check('a device that is behind takes the newer state, even if it thinks it is its own turn',take(g(1,1),{h:2,i:1,n0:'a',idle:1})===true);
+    check('an older state is ignored',take(g(0,2),{h:1,i:9,n0:'a'})===false);
+    check('during your own turn nobody else decides',take(g(1,2),{h:2,i:9,n0:'a'})===false);
+    check('a reloaded shooter, whose messages count from one again, is heard',take(g(0,2),{h:2,i:1,n0:'b'})===true);
+  });
   suite('Pinball: the classic table',()=>{
     const F=n=>W.eval(n),G=()=>F('G');
     const k0=[G().isOnline,G().selGame,G().lp,G().scr,G().pb];

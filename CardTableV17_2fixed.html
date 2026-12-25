@@ -6604,7 +6604,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=533;
+const APP_BUILD=534;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -10735,24 +10735,37 @@ function fgNetOn(g){return !!(g&&g.net&&g.net.on&&G.isOnline);}
 function fgNetWatch(g){return !!(g&&g.net&&g.net.on&&G.isOnline&&g.turn!==g.net.seat);}
 function fgNetInit(g){
   if(!G.isOnline||!g)return;const sp=ahPlayers(),seat=Math.max(0,sp.findIndex(q=>q.id===G.myPid));
-  g.net={on:true,id:G.srv&&G.srv.ah&&G.srv.ah.id,seat,seq:0,lastI:0,seen:{},hist:[],evn:0,act:g.turn===seat,tail:0,acc:0,rep:false,got:false};
+  g.net={on:true,id:G.srv&&G.srv.ah&&G.srv.ah.id,seat,seq:0,lastI:0,seen:{},hist:[],evn:0,hc:0,was:g.turn,idle:0,src:null,n0:Math.random().toString(36).slice(2,7),act:g.turn===seat,tail:0,acc:0,rep:false,got:false};
 }
+// Shooting booths and Pinball pass the turn by messages too. Every hand-over is counted (hc). A device that is not shooting keeps telling the
+// others what it knows, and whoever has a lower count (it slept, reloaded or lost the line) takes that state, so two devices can never both be
+// waiting for each other.
+function netTurnCount(g){const N=g.net;if(g.turn!==N.was){if(N.was===N.seat)N.hc++;N.was=g.turn;}}
+function netTurnTake(g,m){
+  const N=g.net,hc=Number.isInteger(m.h)&&m.h>=0?m.h:0;
+  if(hc<N.hc)return false;
+  if(hc===N.hc){if(g.turn===N.seat||m.idle)return false;if(N.src===m.n0&&m.i<=N.lastI&&N.lastI-m.i<500)return false;}
+  return true;
+}
+function netTurnTaken(g,m){const N=g.net;if(N.src!==m.n0){N.src=m.n0;N.seen={};}N.hc=Number.isInteger(m.h)&&m.h>=0?m.h:0;N.was=g.turn;N.act=g.turn===N.seat;N.tail=0;}
 function fgNetEv(g,a){const N=g&&g.net;if(!N||!N.on||!N.act||N.rep)return;a.unshift(++N.evn);N.hist.push(a);if(N.hist.length>26)N.hist.shift();}
 function fgNetSnap(g){
   const N=g.net,kv={};
   for(const k of FG_NET_KEYS.all.concat(FG_NET_KEYS[g.kind]||[]))if(g[k]!==undefined)kv[k]=g[k];
   const a=g.aim||{};
-  const m={k:'st',id:N.id,seat:N.seat,i:++N.seq,s:kv,aim:{x:a.x,y:a.y,sx:a.sx,sy:a.sy,on:a.on,tired:a.tired},ev:N.hist.slice(-18)};
+  const m={k:'st',id:N.id,seat:N.seat,h:N.hc,n0:N.n0,i:++N.seq,s:kv,aim:{x:a.x,y:a.y,sx:a.sx,sy:a.sy,on:a.on,tired:a.tired},ev:N.hist.slice(-18)};
   return JSON.parse(JSON.stringify(m,(k,v)=>typeof v==='number'?Math.round(v*100)/100:v));
 }
 function fgNetTick(g,dt){
   const N=g.net;if(!fgNetOn(g))return;
+  netTurnCount(g);
   const act=g.turn===N.seat;
   if(N.act&&!act){N.tail=3;N.acc=1;}
   N.act=act;
-  if(!act){if(N.tail<=0)return;N.tail-=dt;}
-  N.acc+=dt;if(N.acc<.09)return;N.acc=0;
-  try{if(_ch)_ch.send({type:'broadcast',event:'fg',payload:fgNetSnap(g)});}catch(e){}
+  let idle=false;
+  if(!act){if(N.tail>0)N.tail-=dt;else{N.idle+=dt;if(N.idle<1.5)return;N.idle=0;idle=true;N.stT=-9;N.stEv=-1;}}
+  if(!idle){N.acc+=dt;if(N.acc<.09)return;N.acc=0;}
+  try{if(_ch){const m=fgNetSnap(g);if(idle){m.idle=1;m.ev=[];}_ch.send({type:'broadcast',event:'fg',payload:m});}}catch(e){}
 }
 // nothing that arrives from the network is trusted: numbers are finite and bounded, texts and lists are short, no strange keys
 function fgNetSane(v,d){
@@ -10767,8 +10780,7 @@ function fgNetSane(v,d){
 // a snapshot from the shooter
 function fgNetApply(g,m){
   const N=g.net;if(!fgNetOn(g)||!m||m.k!=='st'||m.id!==N.id||m.seat===N.seat)return false;
-  if(g.turn===N.seat)return false;                      // it is my run: I am the authority
-  if(m.i<=N.lastI&&N.lastI-m.i<500)return false;
+  if(!netTurnTake(g,m))return false;                    // during my own run I am the authority
   N.lastI=m.i;N.seq=Math.max(N.seq,m.i);N.got=true;
   if(m.s&&m.s.turn===m.seat)N.tail=0;
   const keys=FG_NET_KEYS.all.concat(FG_NET_KEYS[g.kind]||[]);
@@ -10777,7 +10789,7 @@ function fgNetApply(g,m){
   for(const k of ['score','streak','bestStreak','perfects','hits','jack'])if(Array.isArray(g[k]))g[k]=g[k].slice(0,g.n).map(v=>typeof v==='number'?v:0);
   if(m.aim)Object.assign(g.aim,fgNetSane(m.aim));
   if(g.kind==='hoopfever'&&g._fmtSeen!==g.fmt){g._fmtSeen=g.fmt;g.statik=null;}
-  N.rep=true;
+  netTurnTaken(g,m);N.rep=true;
   try{for(const e0 of Array.isArray(m.ev)?m.ev.slice(0,30):[]){if(!Array.isArray(e0))continue;const e=fgNetSane(e0);if(N.seen[e[0]])continue;N.seen[e[0]]=1;fgNetReplay(g,e);}}finally{N.rep=false;}
   return true;
 }
@@ -12869,7 +12881,7 @@ function pbNetOn(g){return !!(g&&g.net&&g.net.on&&G.isOnline);}
 function pbNetWatch(g){return !!(g&&g.net&&g.net.on&&G.isOnline&&g.turn!==g.net.seat);}
 function pbNetInit(g){
   if(!G.isOnline||!g)return;const sp=ahPlayers(),seat=Math.max(0,sp.findIndex(q=>q.id===G.myPid));
-  g.net={on:true,id:G.srv&&G.srv.ah&&G.srv.ah.id,seat,seq:0,lastI:0,seen:{},hist:[],evn:0,act:g.turn===seat,tail:0,acc:0,rep:false,got:false,since:0,buf:[],evq:[],clock:undefined,stT:0,stEv:-1};
+  g.net={on:true,id:G.srv&&G.srv.ah&&G.srv.ah.id,seat,seq:0,lastI:0,seen:{},hist:[],evn:0,hc:0,was:g.turn,idle:0,src:null,n0:Math.random().toString(36).slice(2,7),act:g.turn===seat,tail:0,acc:0,rep:false,got:false,since:0,buf:[],evq:[],clock:undefined,stT:0,stEv:-1};
 }
 function pbNetEv(g,a){const N=g&&g.net;if(!N||!N.on||!N.act||N.rep)return;a.unshift(++N.evn);N.hist.push(a);if(N.hist.length>30)N.hist.shift();}
 function pbSane(v,d){
@@ -12883,7 +12895,7 @@ function pbSane(v,d){
 }
 function pbNetSnap(g){
   const N=g.net,code={play:'p',plunger:'u',ramp:'r',lock:'l',tunnel:'t',room:'o',mag:'m',gone:'g'};
-  const m={k:'st',id:N.id,seat:N.seat,i:++N.seq,
+  const m={k:'st',id:N.id,seat:N.seat,h:N.hc,n0:N.n0,i:++N.seq,
     s:{turn:g.turn,phase:g.phase,t:g.t,pt:g.pt,combo:g.combo,multi:g.multi,saveT:g.saveT,tilt:g.tilt,tilted:g.tilted,skillT:g.skillT,endT:g.endT,endTot:g.endTot,jb:g.jackBest,pot:g.pot},
     b:g.balls.map(b=>[b.x,b.y,b.vx,b.vy,code[b.st]||'p']),
     fl:['L','R','U'].map(k=>[g.fl[k].th,(k==='U'?g.fl.R.on:g.fl[k].on)?1:0]),
@@ -12897,21 +12909,22 @@ function pbNetSnap(g){
 }
 function pbNetTick(g,dt){
   const N=g.net;if(!pbNetOn(g))return;
+  netTurnCount(g);
   const act=g.turn===N.seat;
   if(N.act&&!act){N.tail=3;N.acc=1;}
   N.act=act;
-  if(!act){if(N.tail<=0)return;N.tail-=dt;}
-  N.acc+=dt;if(N.acc<.05)return;N.acc=0;
-  try{if(_ch)_ch.send({type:'broadcast',event:'pb',payload:pbNetSnap(g)});}catch(e){}
+  let idle=false;
+  if(!act){if(N.tail>0)N.tail-=dt;else{N.idle+=dt;if(N.idle<1.5)return;N.idle=0;idle=true;N.stT=-9;N.stEv=-1;}}
+  if(!idle){N.acc+=dt;if(N.acc<.05)return;N.acc=0;}
+  try{if(_ch){const m=pbNetSnap(g);if(idle){m.idle=1;m.ev=[];}_ch.send({type:'broadcast',event:'pb',payload:m});}}catch(e){}
 }
 // a snapshot from the player whose turn it is; nothing from the network is trusted
 function pbNetApply(g,m){
   const N=g.net;if(!pbNetOn(g)||!m||m.k!=='st'||m.id!==N.id||m.seat===N.seat)return false;
-  if(g.turn===N.seat)return false;                      // it is my turn: I am the authority
-  if(m.i<=N.lastI&&N.lastI-m.i<500)return false;
+  if(!netTurnTake(g,m))return false;                    // during my own turn I am the authority
   const S=pbSane(m.s);if(!S||!Number.isInteger(S.turn)||S.turn<0||S.turn>=g.n||!['intro','play','bonus','over'].includes(S.phase))return false;
   N.lastI=m.i;N.seq=Math.max(N.seq,m.i);N.got=true;N.since=0;
-  g.turn=S.turn;g.phase=S.phase;g.pt=+S.pt||0;g.combo=+S.combo||0;g.multi=!!S.multi;g.saveT=+S.saveT||0;g.tilt=+S.tilt||0;g.tilted=!!S.tilted;g.skillT=+S.skillT||0;g.endT=+S.endT||0;g.endTot=+S.endTot||3.4;g.jackBest=+S.jb||0;g.pot=+S.pot||0;
+  g.turn=S.turn;netTurnTaken(g,m);g.phase=S.phase;g.pt=+S.pt||0;g.combo=+S.combo||0;g.multi=!!S.multi;g.saveT=+S.saveT||0;g.tilt=+S.tilt||0;g.tilted=!!S.tilted;g.skillT=+S.skillT||0;g.endT=+S.endT||0;g.endTot=+S.endTot||3.4;g.jackBest=+S.jb||0;g.pot=+S.pot||0;
   const A=pbSane(m.st);if(Array.isArray(A))A.slice(0,g.n).forEach((q,i)=>{if(q&&typeof q==='object')for(const k of PB_NET_ST)if(k in q)g.st[i][k]=q[k];});
   const dec={p:'play',u:'plunger',r:'ramp',l:'lock',t:'tunnel',o:'room',m:'mag',g:'gone'},B=pbSane(m.b),FL=pbSane(m.fl);
   const snap={t:+S.t||0,b:Array.isArray(B)?B.slice(0,8).filter(a=>Array.isArray(a)).map(a=>({x:+a[0]||0,y:+a[1]||0,vx:+a[2]||0,vy:+a[3]||0,st:dec[a[4]]||'play'})):[],fl:{}};
