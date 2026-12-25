@@ -6604,7 +6604,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=529;
+const APP_BUILD=530;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -9973,6 +9973,12 @@ function plBotPlace(pl){
   }
   return best||{x:PL.W/2,y:PL.H*(plBB(pl)?.76:.72)};
 }
+// the nearest place to (x,y) where the white ball touches no other ball (in Blackball: inside the D)
+function plFreeSpot(balls,x,y,bb){
+  const R=PL.R,cx=PL.W/2,cy=PL.H*.74,free=(px,py)=>px>=R+2&&px<=PL.W-R-2&&py>=R+2&&py<=PL.H-R-2&&(!bb||(py>=cy&&Math.hypot(px-cx,py-cy)<=90))&&!balls.some(b=>b.on&&b.id!==0&&Math.hypot(b.x-px,b.y-py)<2.2*R);
+  for(let r=0;r<=PL.H;r+=R)for(let k=0;k<(r?24:1);k++){const a=k*Math.PI/12,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;if(free(px,py))return{x:px,y:py};}
+  return{x,y};
+}
 /* ── the table of Pool: state on this device, playback of a shot, the aiming gestures, the drawing ── */
 const PLS={
   cue(p){bwCrack(.35+.4*p,0,.2);bwSt(260,110,.12,{v:.3+.4*p,dist:.4,a:.002,rev:.15});bwSn(.05,6000,2500,{type:'highpass',v:.12,a:.001});},
@@ -9993,14 +9999,14 @@ function plRulesLabel(r){return r==='us'?'RULES: AMERICAN':r==='ba'?'RULES: BLAC
 function plNextRules(){
   const g=G.pl;if(!g||g.pl.n!==0||g.anim||g.mode==='guest')return;
   const v=g.pl.rules,n=v==='bb'?'ba':v==='ba'?'us':'bb';try{localStorage.setItem('ct_pl_rules',n);}catch(e){}
-  if(G.isOnline)oFastMutate(state=>{if(!state.pl||state.pl.n!==0)return false;state.pl=plNew(n,state.pl.assist,state.pl.starter);return true;},()=>{},()=>{});
+  if(G.isOnline)oFastMutate(state=>{if(!state.pl||state.pl.n!==0)return false;state.pl=plNew(n,state.pl.assist,state.pl.starter);return true;},()=>{},()=>{},true);
   else{g.pl=plNew(n,g.pl.assist,g.pl.starter);g.disp=plDisp(g.pl.balls,null);g.statik=null;g.bihPos=null;}
   const b=document.getElementById('pl-rulesbtn');if(b)b.textContent=plRulesLabel(n);
 }
 function plNext(){
   const g=G.pl;if(!g||g.pl.n!==0||g.anim||g.mode==='guest')return;   // locked once the game has started, and only the host / the player at the device chooses
   const v=plAssist(g.pl),n=v==='family'?'challenge':v==='challenge'?'pro':'family';try{localStorage.setItem('ct_pl_assist',n);}catch(e){}
-  if(G.isOnline)oFastMutate(state=>{if(!state.pl||state.pl.n!==0)return false;state.pl.assist=n;return true;},()=>{},()=>{});
+  if(G.isOnline)oFastMutate(state=>{if(!state.pl||state.pl.n!==0)return false;state.pl.assist=n;return true;},()=>{},()=>{},true);
   else g.pl.assist=n;
   const b=document.getElementById('pl-assistbtn');if(b){b._t=null;b.textContent='AIM: '+n.toUpperCase();}
 }
@@ -10068,7 +10074,7 @@ function plAnimEnd(g){
   else if(a.np.res.bank&&potted.length&&!np.foul)plBanner(g,'BANK SHOT','','#F4EBD0',1100);
   if(np.over){plFinale(g,np);return;}
   if(plBB(np)&&np.turn===old.turn&&!np.foul&&(old.visits||1)>1&&np.visits===1)plBanner(g,'2ND VISIT','',null,1300);
-  g.aim.power=0;g.aim.ang=-Math.PI/2;g.bihPos=null;g.remote=null;
+  g.aim.power=0;g.aim.sx=0;g.aim.sy=0;g.aim.ang=-Math.PI/2;g.bihPos=null;g.remote=null;
   plSetBusy(false);
   plMaybeBot(g);
 }
@@ -10105,7 +10111,7 @@ function plEndWaitMs(){const g=G.pl;if(!g)return 600;const a=g.anim?Math.max(0,(
 async function oPlAuto(){
   const state=await dbRead(G.roomId);if(!state||!state.pl||state.winner)return;
   const idx=state.curIdx||0,pl=JSON.parse(JSON.stringify(state.pl));
-  if(pl.bih){const sp=plBotPlace(pl);pl.balls[0]={id:0,x:sp.x,y:sp.y,on:true};}
+  if(pl.bih){const sp=plBotPlace(pl);pl.balls[0]={id:0,x:sp.x,y:sp.y,on:true};pl.bih=false;}
   const shot=plBotShot(pl,'gentle'),np=plPlayShot(pl,shot,{}).np;
   state.pl=np;state.curIdx=np.turn;if(np.over)plFinishState(state,np);
   state.lastAct=esc(state.players[idx].name)+' was skipped (away too long).';state._ts=Date.now();onSrv(state);await dbWrite(G.roomId,state);
@@ -10202,7 +10208,7 @@ function plBindInput(cv){
   const toT=e=>{const r=cv.getBoundingClientRect(),M=PL.M;let x=(e.clientX-r.left)/r.width*(PL.W+2*M)-M,y=(e.clientY-r.top)/r.height*(PL.H+2*M)-M;if(g.flip){x=PL.W-x;y=PL.H-y;}return{x,y};};
   let down=false,mode='aim',off=0;
   // is the finger on the cue's shaft (the long stick behind the cue ball)?
-  const shaftHit=p=>{const c=g.disp[0];if(!c||!c.on||g.pl.bih)return false;const ux=Math.cos(g.aim.ang),uy=Math.sin(g.aim.ang),back=PL.R+8+g.aim.power*110,rx=p.x-c.x,ry=p.y-c.y,along=-(rx*ux+ry*uy),perp=Math.abs(-rx*uy+ry*ux);return along>back*.4&&along<back+500&&perp<70;};
+  const shaftHit=p=>{const c=g.disp[0];if(!c||!c.on||g.pl.bih)return false;const ux=Math.cos(g.aim.ang),uy=Math.sin(g.aim.ang),back=plCueBack(c.x,c.y,g.aim.ang,g.aim.power),rx=p.x-c.x,ry=p.y-c.y,along=-(rx*ux+ry*uy),perp=Math.abs(-rx*uy+ry*ux);return along>back*.4&&along<back+500&&perp<70;};
   const handle=(e,first)=>{
     if(!G.pl||G.pl!==g||!plCanAct())return;
     const p=toT(e);
@@ -10265,11 +10271,13 @@ function plFrame(now){
   for(const c of g.fx.chalk){c.l+=dt;c.x+=c.vx*dt;c.y+=c.vy*dt;c.vx*=.95;c.vy*=.95;}g.fx.chalk=g.fx.chalk.filter(c=>c.l<c.life);
   g.fx.shake=Math.max(0,g.fx.shake-dt*30);g.fx.flash=Math.max(0,g.fx.flash-dt*2.5);
   plDraw(g,now);plHud(g);
-  if(G.isOnline&&_ch&&plCanAct()&&!g.anim&&now-(g.sentAt||0)>80){g.sentAt=now;const bp=g.pl.bih?g.bihPos:null;try{_ch.send({type:'broadcast',event:'pl',payload:{seat:g.seat,n:g.pl.n,a:+g.aim.ang.toFixed(3),p:+g.aim.power.toFixed(2),x:+g.aim.sx.toFixed(2),y:+g.aim.sy.toFixed(2),b:bp?[Math.round(bp.x),Math.round(bp.y)]:null}});}catch(e){}}
+  if(G.isOnline&&_ch&&plCanAct()&&!g.anim&&now-(g.sentAt||0)>80){g.sentAt=now;const bp=g.pl.bih?g.bihPos:null;try{_ch.send({type:'broadcast',event:'pl',payload:{seat:g.seat,n:g.pl.n,a:+g.aim.ang.toFixed(3),p:+g.aim.power.toFixed(2),x:+g.aim.sx.toFixed(2),y:+g.aim.sy.toFixed(2),b:bp?[Math.round(bp.x),Math.round(bp.y)]:null,w:!g.pl.bih&&g.disp[0].on?[+g.disp[0].x.toFixed(2),+g.disp[0].y.toFixed(2)]:null}});}catch(e){}}
 }
 function plOnBroadcast(m){
   const g=G.pl;if(!g||!g.live||!m||m.seat===g.seat||m.n!==g.pl.n)return;
   const r=g.remote;g.remote={ang:m.a,pw:m.p,sx:m.x,sy:m.y,b:m.b,t:performance.now(),va:r?r.va:m.a,vp:r?r.vp:m.p};
+  // a white ball put back on the table is only on the shooter's device until the shot: put it on this table too
+  if(m.w&&g.pl.bih&&!g.anim&&g.disp[0])Object.assign(g.disp[0],{x:m.w[0],y:m.w[1],on:true,fall:null});
 }
 function plHud(g){
   const pl=g.pl,players=plPlayers();
@@ -10353,8 +10361,13 @@ function plBuildStatic(g){
   x.save();rr(M-12,M-12,PL.W+24,PL.H+24,12);x.restore();
   g.statik=c;
 }
+// how far the tip stands back from the white ball: the pull for power, but never so far that the cue leaves the picture (by a cushion there is little room behind the ball)
+function plCueBack(cx,cy,ang,pw){
+  const ux=-Math.cos(ang),uy=-Math.sin(ang),M=PL.M,tx=ux>1e-6?(PL.W+M-cx)/ux:ux<-1e-6?(-M-cx)/ux:Infinity,ty=uy>1e-6?(PL.H+M-cy)/uy:uy<-1e-6?(-M-cy)/uy:Infinity;
+  return Math.min(PL.R+8+pw*110,Math.max(PL.R+3,Math.min(tx,ty)-60));
+}
 function plDrawCue(x,cx,cy,ang,pw,al){
-  const back=PL.R+8+pw*110,ux=Math.cos(ang),uy=Math.sin(ang),nx=-uy,ny=ux,L=470,sx=cx-ux*back,sy=cy-uy*back,ex=sx-ux*L,ey=sy-uy*L;
+  const back=plCueBack(cx,cy,ang,pw),ux=Math.cos(ang),uy=Math.sin(ang),nx=-uy,ny=ux,L=470,sx=cx-ux*back,sy=cy-uy*back,ex=sx-ux*L,ey=sy-uy*L;
   const poly=(ox,oy,w0,w1)=>{x.beginPath();x.moveTo(sx+ox+nx*w0/2,sy+oy+ny*w0/2);x.lineTo(ex+ox+nx*w1/2,ey+oy+ny*w1/2);x.lineTo(ex+ox-nx*w1/2,ey+oy-ny*w1/2);x.lineTo(sx+ox-nx*w0/2,sy+oy-ny*w0/2);x.closePath();};
   x.save();x.globalAlpha=al;
   x.fillStyle='rgba(0,0,0,.32)';poly(4,8,6,12);x.fill();
@@ -10433,7 +10446,7 @@ function plDraw(g,now){
   x.setTransform(1,0,0,1,0,0);x.drawImage(g.statik,0,0);x.setTransform(sc,0,0,sc,0,0);x.translate(M,M);
   const my=plCanAct()||!!g.botAim,cue=g.disp[0];let cueDraw=null;
   PL_BBNOW=plBB(pl);PL_FLIPNOW=!!g.flip;
-  if(plCanAct()&&pl.bih&&!g.bihPos&&!g.anim)g.bihPos=cue.on&&!PL_BBNOW?{x:cue.x,y:cue.y}:{x:PL.W/2,y:PL.H*.74+(PL_BBNOW?30:0)};
+  if(plCanAct()&&pl.bih&&!g.bihPos&&!g.anim)g.bihPos=cue.on&&!PL_BBNOW?{x:cue.x,y:cue.y}:plFreeSpot(pl.balls,PL.W/2,PL.H*.74+(PL_BBNOW?30:0),PL_BBNOW);
   const mineSeat=g.mode==='bot'?0:(g.mode==='host'||g.mode==='guest'?g.seat:pl.turn),mineGrp=pl.groups[mineSeat];
   if(plCanAct()&&!g.anim&&!pl.over&&!pl.bih&&mineGrp&&!g.flip&&!g.tipShown){
     const mine=pl.balls.filter(b=>b.on&&b.id>0&&plGroup(b.id)===mineGrp);
@@ -10477,7 +10490,7 @@ function plDraw(g,now){
   // the cue lies above the balls; the other player's cue is shown live while they aim
   if(cueDraw){plDrawCue(x,cue.x,cue.y,cueDraw.ang,cueDraw.pw,1);
     // a grip on the shaft: hold it here and turn the cue about the ball
-    if(plCanAct()&&!g.anim){const ux=Math.cos(cueDraw.ang),uy=Math.sin(cueDraw.ang),back=PL.R+8+cueDraw.pw*110;let d=back+300;
+    if(plCanAct()&&!g.anim){const ux=Math.cos(cueDraw.ang),uy=Math.sin(cueDraw.ang),back=plCueBack(cue.x,cue.y,cueDraw.ang,cueDraw.pw);let d=back+300;
       while(d>back+110){const gx=cue.x-ux*d,gy=cue.y-uy*d;if(gx>-10&&gx<PL.W+10&&gy>-10&&gy<PL.H+30)break;d-=20;}
       const gx=cue.x-ux*d,gy=cue.y-uy*d,pu=.5+.5*Math.sin(nowP/420);
       x.save();x.strokeStyle='rgba(255,214,110,'+(.45+pu*.35)+')';x.lineWidth=2.4;x.shadowColor='rgba(255,200,80,.8)';x.shadowBlur=8;x.beginPath();x.arc(gx,gy,17+pu*2,0,6.283);x.stroke();
@@ -15749,7 +15762,7 @@ function showAfter(busy,run,obj,key){
   (window.queueMicrotask||(f=>Promise.resolve().then(f)))(()=>go(0));
 }
 // Your own move is shown at once, on this device; the room is told right after (the round trip used to come first and felt like nothing happening).
-async function oFastMutate(mutate,onOk,onFail){
+async function oFastMutate(mutate,onOk,onFail,anyTurn){
   if(_onlineBusy)return false;
   _onlineBusy=true;
   try{
@@ -15762,7 +15775,7 @@ async function oFastMutate(mutate,onOk,onFail){
     }
     const state=await dbRead(G.roomId);
     if(!state)return false;
-    if(oNotMyTurnNow(state)){if(cur)onSrv(state);return false;}
+    if(!anyTurn&&oNotMyTurnNow(state)){if(cur)onSrv(state);return false;}
     if(!mutate(state)){if(cur&&onFail)onFail();onSrv(state);return false;}
     if(!cur&&onOk)onOk();
     state._ts=Date.now();onSrv(state);
@@ -35869,8 +35882,9 @@ function oStartGame(rs){
       }
       if(ahIs(rs.gameId)){
         const players=rs.players.slice(0,(fgIs(rs.gameId)||rs.gameId==='pinball'||rs.gameId==='precision'||rs.gameId==='clay'||rs.gameId==='archery'||rs.gameId==='bowling')?((GAMES.find(x=>x.id===rs.gameId)||{}).maxP||2):2).map(p=>({...p,totalScore:0,c4Result:null}));
-        const gs={phase:'game',gameId:rs.gameId,host:rs.host,hr:rs.hr||G.hr,players,curIdx:0,
-          arSeries:rs.arSeries||null,ah:{id:'ah'+Date.now().toString(36)+Math.floor(Math.random()*1e4),score:[0,0]},pl:rs.gameId==='pool'?plNew(plRulesPref(),plAssistPref(),plNextStarter()):undefined,winner:null,winnerName:null,winnerAv:null,lastAct:'',round:1,_ts:Date.now()};
+        const pl=rs.gameId==='pool'?plNew(plRulesPref(),plAssistPref(),plNextStarter()):undefined;
+        const gs={phase:'game',gameId:rs.gameId,host:rs.host,hr:rs.hr||G.hr,players,curIdx:pl?pl.turn:0,
+          arSeries:rs.arSeries||null,ah:{id:'ah'+Date.now().toString(36)+Math.floor(Math.random()*1e4),score:[0,0]},pl,winner:null,winnerName:null,winnerAv:null,lastAct:'',round:1,_ts:Date.now()};
         G.srv=gs;G.ah=null;G.pl=null;G.fg=null;G.fgResult=null;G.fgHighlight=null;dbWrite(G.roomId,gs).then(()=>{G.gp++;localStorage.setItem('ct_gp',G.gp);});
         return;
       }

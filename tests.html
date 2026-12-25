@@ -5778,6 +5778,27 @@ async function runPresentation(A,W,frame){
        check('the FINE buttons are shown on my turn and one tap turns the aim by about a tenth of a degree to the right and back to the left',!!fe&&fe.style.display==='flex'&&a1-a0>.001&&a1-a0<.01&&Math.abs(a2-a0)<1e-6);}
     }finally{const g=G();try{F('plStop')();}catch(e){}g.isOnline=k0[0];g.selGame=k0[1];g.lp=k0[2];g.scr=k0[3];g.plFlip=k0[4];g.pl=null;}
   });
+  suite('Pool: the cue stays in view and a replaced white ball is seen by both',()=>{
+    const F=n=>W.eval(n),G=()=>F('G'),k0=G().pl;
+    try{
+      const back=F('plCueBack'),R=F('PL').R;
+      check('in the open the cue stands back as far as it is pulled',back(250,500,-Math.PI/2,.8)===R+8+88);
+      check('by a cushion at full power part of the cue is still on the picture',[[250,986,-Math.PI/2],[250,R,Math.PI/2],[R,500,0],[500-R,500,Math.PI],[R,R,Math.PI/4]].every(q=>{const b=back(q[0],q[1],q[2],1),tx=q[0]-Math.cos(q[2])*(b+30),ty=q[1]-Math.sin(q[2])*(b+30),M=F('PL').M;return tx>=-M&&tx<=500+M&&ty>=-M&&ty<=1000+M;}));
+      const g={live:true,seat:1,pl:{n:3,bih:true},disp:[{id:0,x:0,y:0,on:false,fall:{}}],anim:null,remote:null};G().pl=g;
+      F('plOnBroadcast')({seat:0,n:3,a:0,p:0,x:0,y:0,b:null,w:[120,700]});
+      check('the white ball put back by the other player appears on this table',g.disp[0].on===true&&g.disp[0].x===120&&g.disp[0].y===700&&g.disp[0].fall===null);
+    }finally{G().pl=k0;}
+  });
+  suite('Pool: online turns, spin and a free place for the white ball',()=>{
+    const F=n=>W.eval(n),PL=F('PL'),free=F('plFreeSpot'),src=W.document.documentElement.innerHTML;
+    check('an online match starts with the room turn on whoever breaks',src.indexOf('curIdx:pl?pl.turn:0,')>=0);
+    check('the rules and aim buttons are not refused when the other player breaks',String(F('plNextRules')).indexOf('()=>{},true)')>=0&&String(F('plNext')).indexOf('()=>{},true)')>=0&&String(F('oFastMutate')).indexOf('!anyTurn&&oNotMyTurnNow')>=0);
+    check('spin is cleared after every shot',String(F('plAnimEnd')).indexOf('g.aim.sx=0;g.aim.sy=0')>=0);
+    const open=free([],250,740,false),taken=[{id:3,x:250,y:740,on:true}],a=free(taken,250,740,false),b=free(taken,250,770,true);
+    check('a free place is used as it is',open.x===250&&open.y===740);
+    check('the white ball never starts on top of another ball',Math.hypot(a.x-250,a.y-740)>=2.2*PL.R);
+    check('in Blackball the free place is inside the D',Math.hypot(b.x-250,b.y-740)>=2.2*PL.R&&b.y>=740&&Math.hypot(b.x-250,b.y-740)<=90);
+  });
   suite('Pinball: the classic table',()=>{
     const F=n=>W.eval(n),G=()=>F('G');
     const k0=[G().isOnline,G().selGame,G().lp,G().scr,G().pb];
