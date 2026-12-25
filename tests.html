@@ -2237,6 +2237,14 @@ function run(A,W){
       Array.isArray(A.dwPickWord(pool,[]).used));
   });
 
+  suite('Draw-it — a big word bank that does not repeat itself',()=>{
+    for(const [name,easy,hard] of [['English',A.DW_WORDS_EN,A.DW_HARD_EN],['German',A.DW_WORDS_DE,A.DW_HARD_DE]])
+      check(name+': over 400 everyday and at least 240 hard words',easy.length>400&&hard.length>=240,easy.length+' / '+hard.length);
+    const F=W.eval('dwFresh'),pool=Array.from({length:100},(_,i)=>'w'+i);
+    check('words offered before are left out',F(pool,['w1','W2']).every(w=>w!=='w1'&&w!=='w2'));
+    const left=F(pool,pool.slice());
+    check('when everything has been offered, the longest ago come back first',left.length===30&&left[0]==='w0'&&left.indexOf('w99')<0);
+  });
   suite('Draw-it — scoring',()=>{
     eq('first correct guesser earns 3',A.dwGuessPoints(0),3);
     eq('second earns 2',A.dwGuessPoints(1),2);
