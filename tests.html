@@ -5816,6 +5816,14 @@ async function runPresentation(A,W,frame){
       check('your own shot in the air is never pulled away',g.phase==='fly'&&g.res[0].length===1);
     }finally{const g=G();try{F('clStop')();}catch(e){}g.isOnline=k0[0];g.srv=k0[1];g.myPid=k0[2];g.cl=k0[3];}
   });
+  suite('Olympic games online: catching up (Precision, Bowling, Archery)',()=>{
+    const F=n=>W.eval(n),behind=F('netBehind'),g={phase:'aim',net:{}};
+    check('a device a shot behind waits for the third message before it takes over',behind(g,[5],[4],false)===false&&behind(g,[5],[4],false)===false&&behind(g,[5],[4],false)===true);
+    check('a device that is level or ahead never takes over',[1,2,3,4].every(()=>behind(g,[4],[4],false)===false)&&behind(g,[3],[4],false)===false);
+    check('your own shot in the air is never pulled away',[1,2,3,4].every(()=>behind(g,[9],[4],true)===false));
+    check('a device that was reloaded takes over at once',behind({phase:'setup',net:{}},[9],[0],false)===true);
+    check('all three games send their place and listen for it',['ps','bl','ac'].every(k=>String(F(k+'OnBroadcast')).indexOf("m.k==='pos'")>=0&&String(F(k+'Step')).indexOf("k:'pos'")>=0));
+  });
   suite('Pinball: the classic table',()=>{
     const F=n=>W.eval(n),G=()=>F('G');
     const k0=[G().isOnline,G().selGame,G().lp,G().scr,G().pb];

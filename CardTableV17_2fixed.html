@@ -6604,7 +6604,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=531;
+const APP_BUILD=532;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -32144,7 +32144,8 @@ function psApplyShot(g,m){
 function psOnBroadcast(m){
   const g=G.ps;if(!g||!g.live||!g.net||!G.isOnline||!m||m.id!==g.net.id||m.seat===g.net.seat)return;
   const sp=ahPlayers(),sender=sp[m.seat];if(!sender)return;
-  if(m.k==='go'){if(g.phase==='setup'&&sender.id===G.srv.host){g.net.cfg={lv:PS_LV[m.lv]?m.lv:'sport',breath:!!m.breath,dc:PS_DISC[m.dc]?m.dc:'air_rifle_10m'};psBegin(g,g.net.cfg);psPaintOv(g);}}
+  if(m.k==='pos'){psCatchUp(g,m);}
+  else if(m.k==='go'){if(g.phase==='setup'&&sender.id===G.srv.host){g.net.cfg={lv:PS_LV[m.lv]?m.lv:'sport',breath:!!m.breath,dc:PS_DISC[m.dc]?m.dc:'air_rifle_10m'};psBegin(g,g.net.cfg);psPaintOv(g);}}
   else if(m.k==='hello'){if(psHost()&&g.phase!=='setup'&&g.net.cfg)g.net.goUntil=Math.max(g.net.goUntil,g.t+3);}
   else if(m.k==='ready'){if(g.phase==='hand'&&m.seat===g.curI)psAimStart(g);}
   else if(m.k==='sight'){if(psWatch(g)&&m.seat===g.curI&&g.phase==='aim'){const f=v=>Math.max(-60,Math.min(60,+v||0));g.wv={x:f(m.x),y:f(m.y),bx:f(m.bx),by:f(m.by),rr:Math.max(.5,Math.min(30,+m.rr||1)),pk:!!m.pk};}}
@@ -32154,6 +32155,15 @@ function psOnBroadcast(m){
     if(g.phase==='aim'||g.phase==='hand')psApplyShot(g,m);
     else if(g.phase==='reveal'&&!g.pend.some(x=>x.n===m.n))g.pend.push(m);
   }
+}
+const PS_KEYS=['sh','tot','rounds','order','oi','k','who','total','mode','sStart','lead','shotN'];
+function psCatchUp(g,m){
+  if(!netGoodState(g,m)||!PS_DISC[m.cfg.dc]||!PS_LV[m.cfg.lv]||!Array.isArray(m.st.sh)||m.st.sh.length!==g.players.length)return;
+  if(!netBehind(g,m.pos,[g.shotN,g.oi||0],!psWatch(g)&&g.phase==='reveal'))return;
+  if(g.phase==='setup'){g.net.cfg=m.cfg;psBegin(g,m.cfg);}
+  netTake(g,PS_KEYS,m.st);g.rv=null;g.pend=[];g.wv=null;g.wvs=null;
+  g.curI=g.order[g.oi];g.cur=g.players[g.curI];
+  psStage(g,false);psPaintOv(g);
 }
 function psNetFinish(g,c){
   if(g.netEnded||!G.srv)return;g.netEnded=true;
@@ -32406,6 +32416,7 @@ function psStep(g,dt){
   g.t+=dt;const fx=g.fx;fx.kick=Math.max(0,fx.kick-dt*7);fx.glow=Math.max(0,fx.glow-dt*.9);fx.pulse=Math.max(0,fx.pulse-dt);if(fx.ripple){fx.ripple.t+=dt;if(fx.ripple.t>1.2)fx.ripple=null;}
   if(g.net&&G.isOnline){
     const N=g.net;
+    if(N.cfg&&(g.phase==='hand'||g.phase==='aim')&&g.t-(N.posAt||0)>2){N.posAt=g.t;psSend(g,{k:'pos',cfg:N.cfg,pos:[g.shotN,g.oi],st:netPick(g,PS_KEYS)});}
     if(g.phase==='setup'&&!psHost()&&g.t-N.helloAt>2){N.helloAt=g.t;psSend(g,{k:'hello'});}
     if(psHost()&&N.cfg&&g.t<N.goUntil&&g.t-N.goAt>1.2){N.goAt=g.t;psSend(g,{k:'go',lv:N.cfg.lv,breath:N.cfg.breath?1:0,dc:N.cfg.dc});}
   }
@@ -32732,6 +32743,19 @@ function clOnBroadcast(m){
     g.evRes[m.ci|0]={pts:+m.pts||0,q:m.ql==='c'?'c':'e',barrel:+m.b||1,first:!!m.f};if(g.clays[m.ci|0])clMaybeSlow(g,g.clays[m.ci|0]);}}
   else if(m.k==='evdone'){if(g.phase==='fly'||g.phase==='ready'||g.phase==='wait'){g.evRes=(m.rs||[]).slice(0,2).map(r=>(r&&r.pts>0)?{pts:Math.min(5,r.pts|0),q:r.ql==='c'?'c':'e',barrel:r.b|0,first:!!r.f}:null);if(!g.evRes.length)g.evRes=[null];clEventDone(g);}}
 }
+// Catching up, shared by Precision, Bowling and Archery. `keys` are the fields that make up the state of the match; `a` and `b` are the place
+// (shot counters) of the sender and of this device. A device behind for three messages in a row takes the sender's state (the short replay of
+// missed shots, where a game has one, gets the first try).
+const netPick=(g,keys)=>keys.reduce((o,k)=>{if(g[k]!==undefined)o[k]=g[k];return o;},{});
+function netBehind(g,a,b,busy){
+  if(g.phase==='setup'){g.net.behind=0;return true;}
+  let k=0;while(k<a.length-1&&a[k]===b[k])k++;
+  if(g.over||busy||!(a[k]>b[k])){g.net.behind=0;return false;}
+  g.net.behind=(g.net.behind||0)+1;if(g.net.behind<3)return false;
+  g.net.behind=0;return true;
+}
+function netTake(g,keys,st){const o=JSON.parse(JSON.stringify(st));keys.forEach(k=>{if(o[k]!==undefined)g[k]=o[k];});}
+function netGoodState(g,m){return !!(m.cfg&&m.st&&Array.isArray(m.pos));}
 // The turns are counted on every device from passing messages, which are not sent again. A device that slept, reloaded or lost the line would
 // fall behind, and then each device waits for somebody else and nobody can shoot. So every device tells the others where it is, and one
 // that is behind jumps there.
@@ -33413,7 +33437,7 @@ function acWatch(g){return !!(g&&g.net&&G.isOnline&&g.cur&&g.curI!==g.net.seat);
 // a shot is numbered and remembered, so a device that missed it (a dropped connection) can be sent it again
 function acSendShot(g,m){acSend(g,m,true);g.net.shotLog.push(m);g.net.nShots++;if(g.net.shotLog.length>8)g.net.shotLog.shift();}
 function acSend(g,m,rep){
-  if(!g||!g.net||!G.isOnline)return;m.id=g.net.id;m.seat=g.net.seat;m.s=++g.net.sq;
+  if(!g||!g.net||!G.isOnline)return;m.id=g.net.id;m.seat=g.net.seat;m.s=++g.net.sq;m.n0=g.net.n0||(g.net.n0=Math.random().toString(36).slice(2,7));
   const go=()=>{try{if(_ch)_ch.send({type:'broadcast',event:'ac',payload:m});}catch(e){}};go();
   if(rep)[300,900].forEach(d=>setTimeout(()=>{if(G.ac===g)go();},d));
 }
@@ -34133,6 +34157,14 @@ function blFinish(g){
 function blStop(){const g=G.bl;if(!g)return;g.live=false;if(g.raf)cancelAnimationFrame(g.raf);g.raf=0;clearTimeout(g.endTm);blRollSnd(false);G.bl=null;}
 
 // ── online: the room, the shots, the results ──
+const BL_KEYS=['rolls','st','cur','lastX','lastS','maxDef','lead','comeback','moments','best','si','spl','pk','ballNo','turnEnds'];
+function blCatchUp(g,m){
+  if(!netGoodState(g,m)||!BL_LV[m.cfg.lv]||!Array.isArray(m.st.rolls)||m.st.rolls.length!==g.players.length||!Array.isArray(m.stand))return;
+  if(!netBehind(g,m.pos,[g.ballNo],!blWatching(g)&&g.phase!=='aim'))return;
+  if(g.phase==='setup'){g.net.cfg=m.cfg;blBegin(g,m.cfg);}
+  netTake(g,BL_KEYS,m.st);g.pins=blPins(m.stand.map(Boolean));g.net.pend=[];g.shotLog=[];g.net.waitKey='';
+  blRollSnd(false);blStartTurn(g);blHudFull(g);
+}
 function blNetFinish(g,c){
   if(g.netEnded||!G.srv)return;g.netEnded=true;
   const st=c.st,tot=c.tot,w=c.w,n=g.n,dur=Math.round((Date.now()-g.stats.start)/1000),res=G.blResult;
@@ -34146,7 +34178,7 @@ function blNetFinish(g,c){
 }
 function blHost(){return !!(G.isOnline&&G.srv&&G.srv.host===G.myPid);}
 function blSend(g,m,rep){
-  if(!g||!g.net||!G.isOnline)return;m.id=g.net.id;m.seat=g.net.seat;m.s=++g.net.sq;
+  if(!g||!g.net||!G.isOnline)return;m.id=g.net.id;m.seat=g.net.seat;m.s=++g.net.sq;m.n0=g.net.n0||(g.net.n0=Math.random().toString(36).slice(2,7));
   const go=()=>{try{if(_ch)_ch.send({type:'broadcast',event:'bl',payload:m});}catch(e){}};go();
   if(rep)[250,700].forEach(d=>setTimeout(()=>{if(G.bl===g)go();},d));
 }
@@ -34154,8 +34186,9 @@ function blNum(v,lo,hi,d){v=+v;return isFinite(v)?Math.max(lo,Math.min(hi,v)):d;
 function blOnBroadcast(m){
   const g=G.bl;if(!g||!g.live||!g.net||!G.isOnline||!m||m.id!==g.net.id||m.seat===g.net.seat)return;
   const sp=ahPlayers(),sender=sp[m.seat];if(!sender)return;
-  if(m.k!=='aim'&&m.k!=='hello'){const key=m.seat+':'+m.s;if(g.net.seen[key])return;g.net.seen[key]=1;}
-  if(m.k==='go'){
+  if(m.k!=='aim'&&m.k!=='hello'){const key=m.seat+':'+(m.n0||'')+':'+m.s;if(g.net.seen[key])return;g.net.seen[key]=1;}
+  if(m.k==='pos'){blCatchUp(g,m);}
+  else if(m.k==='go'){
     if(g.phase==='setup'&&sender.id===G.srv.host){const cfg={mode:m.mode==='quick'?'quick':'classic',style:m.style==='table'||m.style==='mayhem'?m.style:'classic',seed:m.seed|0,lv:BL_LV[m.lv]?m.lv:'standard'};g.net.cfg=cfg;blBegin(g,cfg);}
   }else if(m.k==='hello'){
     if(blHost()&&g.phase!=='setup'&&g.net.cfg)blSend(g,Object.assign({k:'go'},g.net.cfg));
@@ -34658,6 +34691,7 @@ function blStep(g,dt){
   g.flash=Math.max(0,g.flash-dt*1.8);g.shake=Math.max(0,g.shake-dt*2.6);
   // the animation setting of the app (Full / Light / Off) is respected: no shaking and no slow motion when it is Off
   const am=animMode();if(am==='off'){g.shake=0;g.flash=0;}else if(am==='light')g.shake*=.5;
+  if(g.net&&G.isOnline&&g.net.cfg&&g.phase==='aim'&&g.t-(g.net.posAt||0)>2){g.net.posAt=g.t;blSend(g,{k:'pos',cfg:g.net.cfg,pos:[g.ballNo],st:netPick(g,BL_KEYS),stand:blStanding(g.pins)});}
   if(g.phase==='setup'){if(g.net&&G.isOnline&&!blHost()&&g.t-g.net.helloAt>1.2){g.net.helloAt=g.t;blSend(g,{k:'hello'});}blCamStep(g,dt,'pre');blStepParts(g,dt);return;}
   if(g.phase==='intro'){if(!g.introLen)g.introLen=blSeen()?1.1:2.4;if(g.t-g.phaseT>=g.introLen){try{localStorage.setItem('ct_bl_seen','1');}catch(e){}g.phase='aim';g.phaseT=g.t;g.turnCard.t0=g.t;g.setT0=g.t;blSnd.set();if(g.players[g.cur].bot){g.bot={st:0,t0:g.t,plan:null};}blHudFull(g);}blCamStep(g,dt,'pre');return;}
   // the camera
@@ -35192,8 +35226,9 @@ function acStationDone(g){
 function acOnBroadcast(m){
   const g=G.ac;if(!g||!g.live||!g.net||!G.isOnline||!m||m.id!==g.net.id||m.seat===g.net.seat)return;
   const sp=ahPlayers(),sender=sp[m.seat];if(!sender)return;
-  if(m.k!=='sight'&&m.k!=='hello'){const key=m.seat+':'+m.s;if(g.net.seen[key])return;g.net.seen[key]=1;}
-  if(m.k==='go'){if(g.phase==='intro')acIntroEnd(g);if(g.phase==='setup'&&sender.id===G.srv.host){const cfg={mode:AC_MODES[m.mode]&&m.mode!=='train'?m.mode:'quick',lv:AC_LV[m.lv]?m.lv:'beginner',venue:AC_VENUES[m.venue]?m.venue:'golden',seed:m.seed|0,tl:[30,60,90].includes(m.tl|0)?m.tl|0:60};g.net.cfg=cfg;acBegin(g,cfg);acPaintOv(g);}}
+  if(m.k!=='sight'&&m.k!=='hello'){const key=m.seat+':'+(m.n0||'')+':'+m.s;if(g.net.seen[key])return;g.net.seen[key]=1;}
+  if(m.k==='pos'){acCatchUp(g,m);}
+  else if(m.k==='go'){if(g.phase==='intro')acIntroEnd(g);if(g.phase==='setup'&&sender.id===G.srv.host){const cfg={mode:AC_MODES[m.mode]&&m.mode!=='train'?m.mode:'quick',lv:AC_LV[m.lv]?m.lv:'beginner',venue:AC_VENUES[m.venue]?m.venue:'golden',seed:m.seed|0,tl:[30,60,90].includes(m.tl|0)?m.tl|0:60};g.net.cfg=cfg;acBegin(g,cfg);acPaintOv(g);}}
   else if(m.k==='hello'){if(acHost()&&g.phase!=='setup'&&g.net.cfg)g.net.goUntil=Math.max(g.net.goUntil,g.t+3);}
   else if(m.k==='sync'){
     // the other device waited a long time and asks whether it missed a shot: hand it the last shots
@@ -35296,6 +35331,17 @@ function acFinish(g){
       const nr=arRecordUpdate(g.mode==='quick'?'archery_quick':g.mode==='time'?'archery_time'+g.tl:'archery_trail',g.players.map(p=>p.name),g.players[hb].name,[st[hb].tot,0],rs);if(nr.length)setTimeout(()=>toast('🏹 New Archery record'),900);}}catch(e){}
   try{hfSnd.cheer(1);}catch(e){}acCall(g,nm(w).toUpperCase()+(tie?' · TIE':' WINS.'),String(tot[w]),2400,true);
   g.endTm=setTimeout(()=>{if(G.ac===g&&G.scr==='table'){acStop();G.scr='matchend';render();}},2800);
+}
+const AC_KEYS=['arrows','tot','ends','setPts','setLog','endNo','shootoff','queue','qi','who','streak','bestStreak','bestArrow','perfects','fin','endArrows','stationStars','tg','tt','wave','runN','tlLeft','wind','windT','windMax'];
+const acOpen=p=>p==='hand'||p==='ready'||p==='draw'||p==='set';
+function acCatchUp(g,m){
+  if(!netGoodState(g,m)||!AC_MODES[m.cfg.mode]||!AC_LV[m.cfg.lv]||!Array.isArray(m.st.arrows)||m.st.arrows.length!==g.players.length||!Array.isArray(m.st.queue))return;
+  if(g.phase==='intro')acIntroEnd(g);
+  if(!netBehind(g,m.pos,[g.net.nShots,g.endNo||0,g.qi||0],!acWatch(g)&&!acOpen(g.phase)))return;
+  if(g.phase==='setup'){g.net.cfg=m.cfg;acBegin(g,m.cfg);}
+  netTake(g,AC_KEYS,m.st);g.net.nShots=m.pos[0]|0;g.net.pend=[];g.net.shotLog=[];g.net.waitKey='';
+  g.fl=null;g.stuck=[];g.sweep=0;g.replay=false;g.st=acStationFor(g);g.curI=g.queue[g.qi];g.cur=g.players[g.curI];g.nowArrow=(g.mode==='time'?g.runN:(g.endArrows[g.curI]||[]).length)+1;
+  acReadyStart(g);
 }
 function acNetFinish(g,c){
   if(g.netEnded||!G.srv)return;g.netEnded=true;
@@ -35527,6 +35573,7 @@ function acStep(g,dt){
   if(g.clockEnd&&g.t>g.clockEnd&&(g.phase==='ready'||g.phase==='draw'||g.phase==='set')){g.clockEnd=0;acCall(g,'TIME.','the arrow has to go',1200,true);if(g.phase!=='set'){g.phase='set';g.draw=Math.max(.4,g.draw);}acRelease(g,0);}
   if((!g.cur||!g.cur.bot)&&!acWatch(g)){if((g.phase==='ready'||g.phase==='draw')&&g.ctrl==='easy'&&g.lock!=null)acLockStep(g,dt);}
   if(g.net&&G.isOnline&&g.cur&&!acWatch(g)&&(g.phase==='ready'||g.phase==='draw'||g.phase==='set')&&g.t-g.net.sightAt>.1){g.net.sightAt=g.t;acSend(g,{k:'sight',y:clR(g.yaw),p:clR(g.pitch),d:clR(g.draw),ph:g.phase,tt:clR(g.tt),hl:clR(g.holdT),lk:g.lock===undefined?null:g.lock},false);}
+  if(g.net&&G.isOnline&&g.net.cfg&&acOpen(g.phase)&&g.t-(g.net.posAt||0)>2){g.net.posAt=g.t;acSend(g,{k:'pos',cfg:g.net.cfg,pos:[g.net.nShots,g.endNo,g.qi],st:netPick(g,AC_KEYS)},false);}
   if(g.net&&G.isOnline){if(g.phase==='setup'&&!acHost()&&g.t-g.net.helloAt>1.2){g.net.helloAt=g.t;acSend(g,{k:'hello'},false);}
     if(acHost()&&g.net.cfg&&g.t<g.net.goUntil&&g.t-g.net.goAt>1){g.net.goAt=g.t;acSend(g,{k:'go',mode:g.net.cfg.mode,lv:g.net.cfg.lv,venue:g.net.cfg.venue,seed:g.net.cfg.seed,tl:g.net.cfg.tl},false);}}
   if(g.net&&G.isOnline&&acWatch(g)&&(g.phase==='ready'||g.phase==='draw'||g.phase==='set')){
