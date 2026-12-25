@@ -2258,6 +2258,12 @@ function run(A,W){
     const r=ev([g('B',5000),g('B',4000),g('A',3000),g('A',10)],1000);
     eq('the evening counts only games since it started, most wins first',[r.games,r.rows.map(x=>x.name+x.wins)],[3,['B2','A1']]);
   });
+  suite('One ending for every game',()=>{
+    const html=W.eval("endBannerHTML('Anna won!',AVATARS[0],'',true)");
+    check('the header has the portrait, the line and the photo button',html.indexOf('end-av')>=0&&html.indexOf('Anna won!')>=0&&html.indexOf('data-a="snapshot"')>=0);
+    check('a draw or a team result shows no single portrait',W.eval("endBannerHTML('A draw!',undefined,'',false)").indexOf('end-av')<0);
+    check('no results screen uses a character picture',!/ws_res_|tm_res_|mascot_/.test(String(W.rMatchEnd)+String(W.eval('wsResultsHTML'))));
+  });
   suite('Draw-it — scoring',()=>{
     eq('first correct guesser earns 3',A.dwGuessPoints(0),3);
     eq('second earns 2',A.dwGuessPoints(1),2);

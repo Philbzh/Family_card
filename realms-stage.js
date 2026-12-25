@@ -235,11 +235,6 @@ const CSS=`
 .rls-cube3 .f1{transform:translateZ(48px)}.rls-cube3 .f6{transform:rotateY(180deg) translateZ(48px)}.rls-cube3 .f3{transform:rotateY(90deg) translateZ(48px)}.rls-cube3 .f4{transform:rotateY(-90deg) translateZ(48px)}.rls-cube3 .f2{transform:rotateX(90deg) translateZ(48px)}.rls-cube3 .f5{transform:rotateX(-90deg) translateZ(48px)}
 .rls-cube3 .pip{width:15px;height:15px;border-radius:50%;justify-self:center;align-self:center;background:radial-gradient(circle at 35% 30%,#fff1b8,#d7a845 55%,#7a5518);box-shadow:0 0 5px rgba(240,200,110,.45)}
 .rls-cube3 .f1 .pip{width:24px;height:24px;background:radial-gradient(circle,#fff6c8,#f0c050 45%,#a06a18 80%);box-shadow:0 0 12px rgba(255,210,110,.6)}
-.rls-win{position:fixed;inset:0;width:100%;height:100%;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:0;padding:16px;background-size:cover;background-position:center;cursor:pointer;font-family:Cormorant,Georgia,serif;color:#f4ebd0;animation:rlsWin .9s ease-out both}
-.rls-win img{height:46%;max-height:340px;filter:drop-shadow(0 18px 24px #000);animation:rlsRise 1.2s ease-out both}
-.rls-win strong{font-size:clamp(30px,7vw,66px);text-align:center;text-shadow:0 3px 18px #000}
-.rls-win span{font-size:clamp(16px,3vw,24px);text-shadow:0 2px 8px #000}
-@keyframes rlsWin{from{opacity:0}to{opacity:1}}@keyframes rlsRise{from{transform:translateY(40px) scale(.9);opacity:0}to{transform:none;opacity:1}}
 .rls-shout{position:absolute;left:0;right:0;top:22%;text-align:center;font:700 clamp(34px,9vw,84px) Cormorant,Georgia,serif;opacity:0;pointer-events:none;z-index:5;text-shadow:0 4px 0 #2a1500,0 0 40px #000}
 .rls-shout.show{animation:rlssh 1.4s ease-out forwards}
 @keyframes rlssh{0%{transform:scale(.3);opacity:0}15%{transform:scale(1.1);opacity:1}75%{opacity:1}100%{transform:scale(1);opacity:0}}
@@ -490,23 +485,10 @@ async function move(r){
   else await wait(.35);
   st.focus=null;st.busy=false;
 }
-// the winner's own world fills the screen, with the winning figure in front; a tap closes it (and it closes by itself)
-function winScene(c){
-  const root=document.body;
-  const old=root.querySelector('.rls-win');if(old)old.remove();
-  const bg=['wilds','observatory','archive','vaults'][c],el=document.createElement('button');
-  el.type='button';el.className='rls-win';el.setAttribute('aria-label',NAMES[c]+' wins. Close');
-  el.style.backgroundImage='linear-gradient(180deg,rgba(5,8,10,.35),rgba(5,8,10,.82)),url(assets/realms/bg_'+bg+'.webp)';
-  el.innerHTML='<img src="assets/realms/hr_fig_'+NAMES[c].toLowerCase()+'_e30.webp" alt=""><strong></strong><span>All four figures are home</span>';
-  el.querySelector('strong').textContent=WORLD[c].sub+' wins!';el.querySelector('strong').style.color=WORLD[c].css;
-  const close=()=>el.remove();el.addEventListener('click',close);setTimeout(close,9000);
-  root.appendChild(el);
-}
 async function win(c){
   shout(WORLD[c].sub+' wins!',WORLD[c].css);
   if(st.gl)st.gl.winShow(c);
   sndWin();
-  winScene(c);
   // the winner's world lights up, with warm motes rising from its plate and its fields (no confetti)
   const game=st.game,warm=['#ffe3a0','#fff3d0','#ffc870',WORLD[c].css];
   for(let k=0;k<8&&game===st.game;k++){const p=yardPad(c,k%4);burst(p[0],p[1],22,warm,.8,90+k*10);if(st.gl){st.gl.fx(c,p[0],p[1],.8);if(k%3===0)st.gl.fx(c,900,900,1.2);}st.bump=.5;await wait(.5);}
