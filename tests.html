@@ -2264,6 +2264,18 @@ function run(A,W){
     check('a draw or a team result shows no single portrait',W.eval("endBannerHTML('A draw!',undefined,'',false)").indexOf('end-av')<0);
     check('no results screen uses a character picture',!/ws_res_|tm_res_|mascot_/.test(String(W.rMatchEnd)+String(W.eval('wsResultsHTML'))));
   });
+  suite('One simple start screen',()=>{
+    const d=W.document,ov=d.createElement('div'),g={};
+    const card=(k,on)=>'<button class="ac-mode'+(on?' on':'')+'" data-v="'+k+'">'+k+'</button>';
+    ov.innerHTML='<div class="ps-card"><div class="ps-h1">X</div><div class="ps-sub">s</div><div class="ps-grp">G</div><div class="ac-modes">'+card('a')+card('b')+card('c')+card('d',true)+'</div><div class="ps-seg"><button class="on">SPORT</button></div><div class="ps-ppl"></div><button class="btn ps-go" data-psa="start">GO</button></div>';
+    W.eval('ovSimple')(ov,g,['a','b','c']);
+    const c=ov.querySelector('.ps-card'),shown=[...c.querySelectorAll(':scope>.ac-modes>.ac-mode')].map(x=>x.dataset.v);
+    check('three choices stay in sight, the chosen one among them',shown.join()==='a,b,d',shown.join());
+    check('the start button comes before the choices',c.querySelector('.ps-go').nextElementSibling.classList.contains('ac-modes'));
+    check('the rest is behind More options and still there',c.querySelector('.ov-more').hidden&&c.querySelector('.ov-more [data-v="c"]')&&c.querySelector('.ov-more .ps-seg'));
+    c.querySelector('.ov-morebtn').click();
+    check('More options opens and is remembered',!c.querySelector('.ov-more').hidden&&g.more===true);
+  });
   suite('Draw-it — scoring',()=>{
     eq('first correct guesser earns 3',A.dwGuessPoints(0),3);
     eq('second earns 2',A.dwGuessPoints(1),2);

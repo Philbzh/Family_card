@@ -550,6 +550,10 @@ body.has-mnav #s-trophies,body.has-mnav #s-family,body.has-mnav #s-player{paddin
 .ps-ppl .ah-av{width:20px;height:20px;display:inline-flex;}
 .ps-pl .av-img,.ps-ppl .av-img,.ps-hand .av-img{width:100%;height:100%;border-radius:50%;object-fit:cover;}
 .ps-go{width:100%;margin-top:.8rem;}
+.ov-simple .ps-go{font-size:1.35rem;padding:1.05rem;margin:.9rem 0 .2rem;}
+.ov-simple>.ac-modes{margin-top:.8rem;}
+.ov-morebtn{display:block;width:100%;margin-top:1rem;padding:.8rem;border-radius:12px;border:1px solid rgba(230,195,106,.35);background:rgba(255,255,255,.04);color:var(--paper2);font:inherit;font-size:.85rem;cursor:pointer;}
+.ov-more{margin-top:.4rem;}
 .ps-fine{font-size:.58rem;color:#7f8d82;margin-top:.7rem;line-height:1.4;}
 .ps-hand{display:flex;align-items:center;justify-content:center;gap:.7rem;margin:.9rem 0 .2rem;font:700 1.2rem 'Cinzel',serif;color:#F4EBD0;}
 .ps-hand .ah-av{width:42px;height:42px;display:inline-flex;}
@@ -6613,7 +6617,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=536;
+const APP_BUILD=537;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -32616,6 +32620,35 @@ function rPrecisionTable(){
 // the start screens of the Olympic games: big cards for the choice that matters, folding sections for the rest
 function ovCards(items,cur,attr){return`<div class="ac-modes"${items.length===3?' style="grid-template-columns:repeat(3,1fr)"':''}>${items.map(([k,ic,t,d,img])=>`<button class="ac-mode${cur===k?' on':''}" ${attr} data-v="${k}">${img?`<img class="ac-pic" src="assets/games/card_${img}.jpg" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;ac-mi&quot;>${ic}</span>'">`:`<span class="ac-mi">${ic}</span>`}<b>${t}</b><em>${d}</em></button>`).join('')}</div>`;}
 function ovSec(g,attr,k,title,sum,body){const op=g.setOpen||{};return`<div class="ac-sec"><button class="ac-sech" ${attr} data-v="${k}"><span>${title}</span><i>${esc(sum)}</i><b>${op[k]?'▾':'▸'}</b></button>${op[k]?`<div class="ac-secb">${body}</div>`:''}</div>`;}
+// One start screen for every game: title, one big button, at most three choices, and everything else behind "More options". It rearranges a
+// start card after it is drawn; nothing is removed, so every setting still works as before. `main` are the choices that stay in sight (the
+// one that is chosen is always among them). A card without a start button (a guest waiting for the host) is left as it is.
+function ovSimple(ov,g,main){
+  const card=ov&&ov.querySelector('.ps-card'),go=card&&card.querySelector('.ps-go[data-blact="start"],.ps-go[data-acact="start"],.ps-go[data-clact="start"],.ps-go[data-psa="start"]');
+  if(!go)return;
+  const grid=card.querySelector('.ac-modes'),head=card.querySelector('.ps-sub'),sum=card.querySelector('.ps-sum'),ppl=card.querySelector('.ps-ppl');
+  const cards=grid?[...grid.children]:[],on=cards.find(c=>c.classList.contains('on'));
+  let show=cards.filter(c=>main.indexOf(c.dataset.v)>=0).slice(0,3);
+  if(on&&show.indexOf(on)<0)show=show.slice(0,2).concat(on);
+  if(!show.length)show=cards.slice(0,3);
+  const chosen=[...card.querySelectorAll('.ps-seg:not(.bl-fxs) button.on')].map(b=>b.textContent.split(' · ')[0].trim()).slice(0,3);
+  const more=document.createElement('div');more.className='ov-more';more.hidden=!g.more;
+  const rest=cards.filter(c=>show.indexOf(c)<0);
+  if(rest.length){const r=document.createElement('div');r.className='ac-modes';rest.forEach(c=>r.appendChild(c));more.appendChild(r);}
+  const keep=[card.querySelector('.ps-kick'),card.querySelector('.ps-h1'),card.querySelector('.bl-logo'),head,sum,grid,ppl,go];
+  [...card.children].forEach(el=>{if(keep.indexOf(el)<0)more.appendChild(el);});
+  if(grid){grid.style.gridTemplateColumns='repeat('+show.length+',1fr)';show.forEach(c=>grid.appendChild(c));}
+  const btn=document.createElement('button');btn.type='button';btn.className='ov-morebtn';btn.setAttribute('aria-expanded',!!g.more);
+  const label=()=>{btn.textContent=(g.more?'▾ Fewer options':'▸ More options')+(!g.more&&chosen.length?' · '+chosen.join(' · '):'');};
+  btn.onclick=()=>{g.more=!g.more;more.hidden=!g.more;btn.setAttribute('aria-expanded',!!g.more);label();};
+  label();
+  const anchor=sum||head;
+  anchor.after(go);
+  if(grid)go.after(grid);
+  if(ppl)(grid||go).after(ppl);
+  card.append(btn,more);
+  card.classList.add('ov-simple');
+}
 function ovToggle(g,k){g.setOpen=g.setOpen||{};g.setOpen[k]=!g.setOpen[k];}
 function psPaintOv(g){
   const ov=document.getElementById('ps-ov');if(!ov||!g)return;let h='';
@@ -32640,7 +32673,7 @@ function psPaintOv(g){
   }else if(g.phase==='hand'&&g.hand&&!g.hand.bot){
     h=`<div class="ps-card ps-small"><div class="ps-kick">${g.mode==='final'?psFinLabel(g):g.oi===0?'FIRST SHOOTER':'SERIES '+(Math.floor(g.oi/g.who.length)+1)+' OF '+(g.total/g.D.series)}</div><div class="ps-hand">${g.cur.avatar?'<span class="ah-av">'+avHTML(g.cur.avatar)+'</span>':''}<b>${esc(g.cur.name)}</b></div>${g.D.pos?`<div class="ps-note" style="text-align:center"><b style="color:#f0d27a;letter-spacing:.14em">POSITION · ${psPos(g).n}</b><br>${esc(psPos(g).t)}</div>`:''}<button class="btn btn-gold ps-go" data-psa="ready">READY</button></div>`;
   }
-  if(ov.dataset.h!==h){ov.dataset.h=h;ov.innerHTML=h;}
+  if(ov.dataset.h!==h){ov.dataset.h=h;ov.innerHTML=h;ovSimple(ov,g,['air_rifle_10m','air_pistol_10m','rapid_fire_10m']);}
   ov.classList.toggle('on',!!h);
 }
 
@@ -33415,7 +33448,7 @@ function clPaintOv(g){
   }else if(g.phase==='hand'&&g.hand&&!g.hand.bot){
     h=`<div class="ps-card ps-small"><div class="ps-kick">STATION ${clBlock(g).st}</div><div class="ps-hand">${g.cur.avatar?'<span class="ah-av">'+avHTML(g.cur.avatar)+'</span>':''}<b>${esc(g.cur.name)}</b></div><button class="btn btn-gold ps-go" data-clact="ready">READY</button></div>`;
   }
-  if(ov.dataset.h!==h){ov.dataset.h=h;ov.innerHTML=h;}
+  if(ov.dataset.h!==h){ov.dataset.h=h;ov.innerHTML=h;ovSimple(ov,g,['trap','skeet','triple']);}
   ov.classList.toggle('on',!!h);
 }
 let _clKeys=false;
@@ -34949,7 +34982,7 @@ function blPaintOv(g){
     const cur=g.balls[g.cur]||{id:'classic',fx:'none'};
     h=`<div class="ps-card ps-small"><div class="ps-kick">${esc(g.players[g.cur].name.toUpperCase())}</div><div class="ps-h1" style="font-size:1.05rem">CHOOSE YOUR BALL</div>${blBallCards(g,pr,blFun(g),cur)}<button class="btn btn-gold ps-go" data-blact="pickok">DONE</button></div>`;
   }
-  if(ov.dataset.h!==h){ov.dataset.h=h;ov.innerHTML=h;if(h)blPaintBalls(ov);}
+  if(ov.dataset.h!==h){ov.dataset.h=h;ov.innerHTML=h;ovSimple(ov,g,['classic','quick','practice']);if(h)blPaintBalls(ov);}
   ov.classList.toggle('on',!!h);ov.classList.toggle('bl-hall',g.phase==='setup');
 }
 // ── touch and mouse ──
@@ -35774,7 +35807,7 @@ function acPaintOv(g){
   }else if(g.phase==='hand'&&g.hand){
     h=`<div class="ps-card ps-small"><div class="ps-kick">${g.mode==='time'?'TIME ATTACK · '+g.tl+' SECONDS':esc((g.st&&g.st.n||'').toUpperCase())+' · ARROW '+g.nowArrow}</div><div class="ps-hand">${g.cur.avatar?'<span class="ah-av">'+avHTML(g.cur.avatar)+'</span>':''}<b>${esc(g.cur.name)}</b></div><button class="btn btn-gold ps-go" data-acact="ready">READY</button></div>`;
   }
-  if(ov.dataset.h!==h){ov.dataset.h=h;ov.innerHTML=h;}
+  if(ov.dataset.h!==h){ov.dataset.h=h;ov.innerHTML=h;ovSimple(ov,g,['trail','time','quick']);}
   ov.classList.toggle('on',!!h);
 }
 function acBindInput(){
