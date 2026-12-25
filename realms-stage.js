@@ -11,11 +11,11 @@ let seed=7;const rand=(a=0,b=1)=>{seed=(seed*16807)%2147483647;return a+(b-a)*se
 /* ═══ the rules, pure ═══
    Rules as in Mensch ärgere dich nicht: all four figures wait on the plate, a six brings one out and rolls again,
    a figure on the start field must make room while others wait, landing exactly on a rival sends it home, three tries when nothing is on the track.
-   A figure's place is counted from its own start field (the outermost cell of its arm): -1 at home, 0..51 on the track (all 52 fields), 52..56 in its home lane.
+   A figure's place is counted from its own start field (the outermost cell of its arm): -1 at home, 0..51 on the track (all 52 fields), 52..55 in its home lane (four fields, no jumping over your own figures).
    Colours 0..3 clockwise: green, yellow, blue, red. */
-const LAST_TRACK=51,LAST=56;
+const LAST_TRACK=51,LAST=55;
 // everyone starts with all four figures on the plate: a six (three tries) brings the first one out
-function rlNew(colors,powers,quick,strict){const g=rlNew0(colors,powers);if(strict)g.strict=true;if(quick)colors.forEach(c=>{g.p[c][0]=56;g.p[c][1]=55;});return g;}
+function rlNew(colors,powers,quick){const g=rlNew0(colors,powers);if(quick)colors.forEach(c=>{g.p[c][0]=LAST;g.p[c][1]=LAST-1;});return g;}
 function rlNew0(colors,powers){return{colors,powers:!!powers,cap:[0,0,0,0],rev:[0,0,0,0],last:[-1,-1,-1,-1],sh:[0,1,2,3].map(()=>[0,0,0,0]),p:[0,1,2,3].map(()=>[-1,-1,-1,-1]),turn:0,die:0,phase:'roll',tries:0,winner:null};}
 const rlColor=g=>g.colors[g.turn];
 const rlField=(c,rel)=>rel>=0&&rel<=LAST_TRACK?(c*13+rel+51)%52:-1;   // the start field is the one just before the old start: index 51, 12, 25, 38 of the loop
@@ -25,7 +25,7 @@ function rlMoves(g,n){
   mine.forEach((rel,i)=>{
     const to=rel<0?(n===6?0:-9):rel+n;
     if(to<0||to>LAST||mine.includes(to))return;
-    if(g.strict&&rel>=0&&mine.some(r=>r>rel&&r<to&&r>LAST_TRACK))return;   // classic: no jumping over your own figures in the home lane
+    if(rel>=0&&mine.some(r=>r>rel&&r<to&&r>LAST_TRACK))return;   // no jumping over your own figures in the home lane
     if(g.powers&&rlShielded(g,c,rlField(c,to)))return;
     out.push({i,from:rel,to});
   });
@@ -77,10 +77,13 @@ function rlRoll(g,n){
   if(!g.p[rlColor(g)].some(r=>r>=0&&r<=LAST_TRACK)&&g.tries<2){g.tries++;return'again';}
   rlNext(g);return'pass';
 }
+// the moves that would send a rival home: taking one of them is an obligation
+function rlStrikes(g,n){const c=rlColor(g);return rlMoves(g,n).filter(m=>{const f=rlField(c,m.to);return f>=0&&g.colors.some(o=>o!==c&&g.p[o].some(r=>rlField(o,r)===f));});}
 function rlMove(g,i){
   if(g.winner!=null||g.phase!=='move')return null;
   const m=rlMoves(g,g.die).find(x=>x.i===i);if(!m)return null;
   const c=rlColor(g),res={c,i,from:m.from,to:m.to,hit:null,win:false};
+  const strikes=rlStrikes(g,g.die);
   const f=rlField(c,m.to);
   if(f>=0)g.colors.forEach(o=>{if(o!==c)g.p[o].forEach((r,k)=>{if(rlField(o,r)===f){res.hit={c:o,i:k,from:r};g.p[o][k]=-1;}});});
   g.p[c][i]=m.to;
@@ -88,6 +91,11 @@ function rlMove(g,i){
   if(g.p[c].every(r=>r>LAST_TRACK)){g.winner=c;g.phase='over';res.win=true;}
   else{
     if(g.powers&&f>=0&&rlStarWorld(f)>=0)res.power=rlPower(g,c,i,rlStarWorld(f));
+    // a strike was possible and another figure moved: the figure that had to strike goes back to its plate
+    if(strikes.length&&!strikes.some(x=>x.i===i)){
+      const v=strikes.reduce((a,b)=>b.from>a.from?b:a);
+      res.penalty={c,i:v.i,from:v.from};g.p[c][v.i]=-1;if(g.sh&&g.sh[c])g.sh[c][v.i]=0;
+    }
     if(g.die===6||(res.power&&res.power.kind==='star')){g.phase='roll';g.tries=0;res.again=true;}
     else rlNext(g);
   }
@@ -95,7 +103,7 @@ function rlMove(g,i){
 }
 // the computer: knock others off, come out, get safe, otherwise push the leading figure; avoid stopping in front of rivals
 function rlBot(g){
-  const c=rlColor(g),moves=rlMoves(g,g.die);
+  const c=rlColor(g),strikes=rlStrikes(g,g.die),moves=strikes.length?strikes:rlMoves(g,g.die);
   const threat=(field)=>field<0?0:g.colors.filter(o=>o!==c).reduce((n,o)=>n+g.p[o].filter(r=>{if(r<0)return false;if(r>LAST_TRACK)return false;const d=(field-rlField(o,r)+52)%52;return d>=1&&d<=6&&r+d<=LAST_TRACK;}).length,0);
   let best=null,score=-1e9;
   moves.forEach(m=>{
@@ -175,7 +183,7 @@ function drawBoard(cv,img,bare){
   };
   if(bare)return;                                                                          // the 3D scene carves its own fields
   TRACK.forEach((c,i)=>disc(c[0],c[1],i%13===12?COL[((i+1)/13)%4]:null,i%13===7?COL[Math.floor(i/13)]:false));
-  for(let k=1;k<=5;k++)for(let w=0;w<4;w++){const c=LANEC[w](k);disc(c[0],c[1],COL[w]);}
+  for(let k=1;k<=4;k++)for(let w=0;w<4;w++){const c=LANEC[w](k);disc(c[0],c[1],COL[w]);}
   YC.forEach((y,i)=>{const [x,yy]=y,c=COL[i];
     [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([dx,dy])=>{const px=x+dx*PADO,py=yy+dy*PADO;g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.arc(px,py,S*.4,0,7);g.fill();g.strokeStyle=rgb(c,1,1.1);g.lineWidth=6;g.beginPath();g.arc(px,py,S*.34,0,7);g.stroke();g.fillStyle=rgb(c,.28,.7);g.beginPath();g.arc(px,py,S*.3,0,7);g.fill();});
   });
@@ -472,6 +480,7 @@ async function move(r){
   if(game!==st.game)return;
   setRel(h,r.to);
   if(r.power)await power(r,h);
+  if(r.penalty&&game===st.game){const v=st.pieces[r.penalty.c][r.penalty.i];await knockOff(v,r.c,false);shout('Had to strike!','#ffb347');}
   if(r.win){st.focus=null;await win(r.c);}
   else await wait(.35);
   st.focus=null;st.busy=false;
@@ -514,7 +523,7 @@ function build(){
   const cube=root.querySelector('.rls-cube3');
   for(let v=1;v<=6;v++){const f=document.createElement('div');f.className='f f'+v;f.innerHTML=DIE_POS[v].map(([r,k])=>`<span class="pip" style="grid-row:${r};grid-column:${k}"></span>`).join('');cube.appendChild(f);}
   root.querySelector('.rls-view').addEventListener('click',e=>{e.stopPropagation();setFollow(!st.follow);});
-  [...TRACK,...[0,1,2,3].flatMap(w=>[1,2,3,4,5].map(k=>LANEC[w](k)))].forEach(([c,r])=>{
+  [...TRACK,...[0,1,2,3].flatMap(w=>[1,2,3,4].map(k=>LANEC[w](k)))].forEach(([c,r])=>{
     const [x,y]=cellXY(c,r),e=mk('fld',84,84);e.style.left=(x-42)+'px';e.style.top=(y-42)+'px';e.style.opacity=0;
     st.FLD.set(c+','+r,{e,lit:0,flash:0,col:-1,x,y,key:c+','+r});});
   /* a landmark of each world stands in its outer corner, upright like the figures, so the board has a skyline from every side */
@@ -564,7 +573,7 @@ function mount(el){
   return st.ready;
 }
 window.RLS={debug:()=>({cur:{...st.cur},tgt:{...st.tgt},heading:st.heading}),mount,sync,shields,roll,move,choose,clearChoices,setFollow,shout,
-  rules:{star:rlStarWorld,new:rlNew,moves:rlMoves,roll:rlRoll,move:rlMove,bot:rlBot,color:rlColor,field:rlField,colors:rlColors,LAST_TRACK,LAST},
+  rules:{star:rlStarWorld,new:rlNew,moves:rlMoves,strikes:rlStrikes,roll:rlRoll,move:rlMove,bot:rlBot,color:rlColor,field:rlField,colors:rlColors,LAST_TRACK,LAST},
   names:NAMES,worlds:WORLD,colors:COL,
   get busy(){return st.busy;},
   get shown(){return st.g;},

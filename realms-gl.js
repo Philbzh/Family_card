@@ -88,7 +88,7 @@ export function create(o){
     floor.add(grp);fields.set(c+','+r,{glow,col:-1});
   }
   TRACK.forEach((cr,i)=>addField(cr[0],cr[1],i%13===12?COL[((i+1)/13)%4]:null,i%13===7?COL[Math.floor(i/13)]:false));
-  for(let k=1;k<=5;k++)for(let w=0;w<4;w++){const cr=LANEC[w](k);addField(cr[0],cr[1],COL[w],false);}
+  for(let k=1;k<=4;k++)for(let w=0;w<4;w++){const cr=LANEC[w](k);addField(cr[0],cr[1],COL[w],false);}
   // the four yards: a gem-coloured ring at each of the four sockets
   for(let c=0;c<4;c++)for(let k=0;k<4;k++){const [x,y]=yardPad(c,k);
     const t=new THREE.Mesh(new THREE.TorusGeometry(.5,.06,10,44),share('y'+c,()=>new THREE.MeshStandardMaterial({color:hex(COL[c]),roughness:.35,metalness:.6,emissive:hex(COL[c]),emissiveIntensity:.3})));

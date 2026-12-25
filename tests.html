@@ -10242,6 +10242,13 @@ async function runPresentation(A,W,frame){
         check('a six with your own figure on the start field moves that one first',R.moves(g4,6).length===1&&R.moves(g4,6)[0].from===0&&R.moves(g4,6)[0].to===6);
         const g5=R.new([0,1]);g5.p[0]=[3,-1,-1,-1];R.roll(g5,6);
         check('a six brings the next figure out when the start field is free',R.moves(g5,6).some(m=>m.from===-1&&m.to===0)&&R.moves(g5,6).length===1);
+        const gL=R.new([0,1]);gL.p[0]=[53,50,-1,-1];
+        check('the home lane has four fields, and nobody jumps over their own figure in it',R.LAST===55&&!R.moves(gL,4).some(m=>m.i===1)&&!R.moves(gL,6).some(m=>m.i===0)&&R.moves(gL,2).some(m=>m.i===1&&m.to===52));
+        const strike=()=>{const g=R.new([0,1]);g.p[0]=[10,30,-1,-1];g.p[1]=[(R.field(0,13)-R.field(1,0)+52)%52,-1,-1,-1];R.roll(g,3);return g;};
+        const gA=strike(),rA=R.move(gA,0),gB=strike(),rB=R.move(gB,1);
+        check('striking as you must sends the rival home and costs nothing',!!rA.hit&&!rA.penalty&&gA.p[0][0]===13);
+        check('moving another figure instead sends the one that had to strike back to its plate',!rB.hit&&!!rB.penalty&&rB.penalty.i===0&&gB.p[0][0]===-1&&gB.p[0][1]===33);
+        check('the computer always takes the strike',R.bot(strike())===0);
         // the powers of the four worlds
         const pw=(cols,powers,fn)=>{const g=R.new(cols,powers);g.p=g.p.map(()=>[-1,-1,-1,-1]);fn(g);return g;};
         const go=(g,n,i)=>{R.roll(g,n);return R.move(g,i);};
@@ -10310,7 +10317,7 @@ async function runPresentation(A,W,frame){
       die(4);G.myPid='a';DB=room(0);DB.rl.p[0]=[5,10,-1,-1];G.srv=clone(DB);await oRlRoll();seen.choose=clone(DB);
       G.srv=clone(DB);await oRlMove(1);seen.picked=clone(DB);
       // a win: the last figure steps into the home lane
-      die(2);DB=room(0);DB.rl.p[0]=[56,55,54,50];G.srv=clone(DB);await oRlRoll();seen.win=clone(DB);
+      die(2);DB=room(0);DB.rl.p[0]=[55,54,53,50];G.srv=clone(DB);await oRlRoll();seen.win=clone(DB);
       // an away player: the die is thrown and the figure chosen
       die(6);DB=room(2);G.myPid='a';G.srv=clone(DB);await oRlAuto();seen.auto=clone(DB);
       // the table, seen from the device that is not on turn and from the one that is
