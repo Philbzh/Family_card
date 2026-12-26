@@ -554,6 +554,12 @@ body.has-mnav #s-trophies,body.has-mnav #s-family,body.has-mnav #s-player{paddin
 .ov-simple>.ac-modes{margin-top:.8rem;}
 .ov-morebtn{display:block;width:100%;margin-top:1rem;padding:.8rem;border-radius:12px;border:1px solid rgba(230,195,106,.35);background:rgba(255,255,255,.04);color:var(--paper2);font:inherit;font-size:.85rem;cursor:pointer;}
 .ov-more{margin-top:.4rem;}
+.wait-card{text-align:center;padding:.6rem .4rem;}
+.wait-glow{display:inline-flex;align-items:center;justify-content:center;width:7.5rem;height:7.5rem;border-radius:50%;background:radial-gradient(circle,rgba(255,196,92,.5),rgba(255,150,40,.16) 45%,transparent 70%);animation:wait-flicker 3.4s ease-in-out infinite;}
+.wait-glow img{width:4.2rem;height:auto;filter:drop-shadow(0 4px 8px rgba(0,0,0,.55));}
+.wait-card p{margin:.2rem 0 0;font-family:var(--serif);font-size:1.05rem;color:var(--gold2);}
+@keyframes wait-flicker{0%,100%{opacity:1;transform:scale(1);}30%{opacity:.82;transform:scale(.97);}55%{opacity:.95;transform:scale(1.02);}75%{opacity:.86;transform:scale(.99);}}
+@media(prefers-reduced-motion:reduce){.wait-glow{animation:none;}}
 .more-opts:not([hidden]){display:flex;flex-direction:column;gap:.8rem;}
 .ps-fine{font-size:.58rem;color:#7f8d82;margin-top:.7rem;line-height:1.4;}
 .ps-hand{display:flex;align-items:center;justify-content:center;gap:.7rem;margin:.9rem 0 .2rem;font:700 1.2rem 'Cinzel',serif;color:#F4EBD0;}
@@ -6662,7 +6668,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=540;
+const APP_BUILD=541;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -32712,7 +32718,7 @@ function psPaintOv(g){
       ${onl?'<div class="ps-grp">ONLINE MATCH</div><div class="ps-note">20 shots each in four series of five. Everybody shoots a series in turn on their own device and watches the others aim. The highest total wins.</div>':`<div class="ps-grp">FORMAT</div>${seg([['match',pr.disc==='rapid_fire_10m'?'RAPID · 4 SERIES':pr.disc==='rifle_3p_10m'?'MATCH · 15 SHOTS':'MATCH · 20 SHOTS'],['final','FINALS NIGHT'],['train10','TRAINING · 10'],['free','FREE PRACTICE']],pr.mode,'mode')}<div class="ps-note">${modeNote}</div>`}
       ${ovSec(g,'data-psa="open"','lvl',onl&&!host?'HELPS':'LEVEL & HELPS',(onl&&!host?'':PS_LV[pr.lv].n+' · ')+'helps: '+(['breath','focus','steady','bold'].filter(k=>pr[k]).map(k=>({breath:'breathing',focus:'focus',steady:'steady hand',bold:'bold sight'}[k])).join(', ')||'none'),(onl&&!host?'':`<div class="ps-grp">LEVEL</div>${seg(PS_LVK.map(k=>[k,PS_LV[k].n.toUpperCase()]),pr.lv,'lv')}<div class="ps-note">${esc(PS_LV[pr.lv].about)}${pr.disc==='rapid_fire_10m'?' · '+PS_LV[pr.lv].rt+' seconds for every series of five.':''}</div>`)+`<div class="ps-grp">HELPS</div><div class="ps-tgs">${tg('breath','BREATHING',pr.breath)}${tg('focus','FOCUS',pr.focus)}${tg('steady','STEADY HAND',pr.steady)}${tg('bold','BOLD SIGHT',pr.bold)}</div>`)}
       <div class="ps-ppl">${g.players.map(p=>`<span>${p.avatar?'<span class="ah-av">'+avHTML(p.avatar)+'</span>':''}${esc(p.name)}${p.bot?' · '+PS_BOTS[p.bot].n.toLowerCase()+' robot':''}</span>`).join('')}</div>
-      ${onl&&!host?'<div class="ps-note" style="text-align:center;margin-top:.8rem;">Waiting for the host to start the match…</div>':`<button class="btn btn-gold ps-go" data-psa="start">${onl?'START FOR EVERYONE':sm?'SHOOT AGAIN':'ENTER THE RANGE'}</button>`}
+      ${onl&&!host?waitHTML('Waiting for the host to start the match…'):`<button class="btn btn-gold ps-go" data-psa="start">${onl?'START FOR EVERYONE':sm?'SHOOT AGAIN':'ENTER THE RANGE'}</button>`}
       <div class="ps-fine">Drag on the target to move the sight: fast far away, fine near the middle. The small arrows move it a tiny step. Hold still and the ring contracts; the gold mark is the stability peak. An official ISSF mode follows later.</div>
     </div>`;
   }else if(g.phase==='hand'&&g.hand&&!g.hand.bot&&onl&&psWatch(g)){
@@ -33488,7 +33494,7 @@ function clPaintOv(g){
       ${onl&&!host?'':ovSec(g,'data-clact="open"','field','FIELD & LEVEL',CL_VENUES[pr.venue]+' · '+CL_LV[pr.lv].n+(pr.mix?' · clay mix':''),`<div class="ps-grp">FIELD</div>${seg(Object.keys(CL_VENUES).map(k=>[k,CL_VENUES[k]]),pr.venue,'venue')}<div class="ps-grp">LEVEL</div>${seg(Object.keys(CL_LV).map(k=>[k,CL_LV[k].n.toUpperCase()]),pr.lv,'lv')}<div class="ps-note">${esc(CL_LV[pr.lv].about)}</div><div class="ps-tgs" style="margin-top:.5rem"><button class="ps-tg${pr.mix?' on':''}" data-clact="mix" aria-pressed="${!!pr.mix}">CLAY MIX · colours, a golden clay (5) and a tiny one</button></div>`)}
       ${ovSec(g,'data-clact="open"','gun','GUN & AIMING',CL_GUNS[pr.gun]+' · mark '+pr.ret+' · turning '+pr.sens+(pr.fps?' · speed shown':''),`<div class="ps-grp">GUN</div>${seg(Object.keys(CL_GUNS).map(k=>[k,CL_GUNS[k]]),pr.gun,'gun')}<div class="ps-grp">AIMING MARK (RETICLE)</div>${seg([['off','OFF'],['dot','DOT'],['cross','CROSS'],['tactical','TACTICAL'],['ring','CIRCLE']],pr.ret,'ret')}<div class="ps-grp">TURNING SPEED OF THE GUN</div>${seg([['slow','SLOW'],['normal','NORMAL'],['fast','FAST']],pr.sens,'sens')}<div class="ps-tgs" style="margin-top:.5rem"><button class="ps-tg${pr.fps?' on':''}" data-clact="fps" aria-pressed="${!!pr.fps}">SHOW THE SPEED (FPS) IN THE CORNER</button></div>`)}
       <div class="ps-ppl">${g.players.map(p=>`<span>${p.avatar?'<span class="ah-av">'+avHTML(p.avatar)+'</span>':''}${esc(p.name)}${p.bot?' · '+CL_BOT[p.bot].n.toLowerCase()+' robot':''}</span>`).join('')}</div>
-      ${onl&&!host?'<div class="ps-note" style="text-align:center;margin-top:.8rem;">Waiting for the host to start the round…</div>':`<button class="btn btn-gold ps-go" data-clact="start">${onl?'START FOR EVERYONE':sm?'SHOOT AGAIN':'GO TO THE FIELD'}</button>`}
+      ${onl&&!host?waitHTML('Waiting for the host to start the round…'):`<button class="btn btn-gold ps-go" data-clact="start">${onl?'START FOR EVERYONE':sm?'SHOOT AGAIN':'GO TO THE FIELD'}</button>`}
       <div class="ps-fine">Drag on the field to turn the gun. After a countdown of three seconds the clay is called by itself (or tap PULL to call it sooner), FIRE shoots. The shot needs a moment to arrive: aim in front of the clay.</div></div>`;
   }else if(g.phase==='hand'&&g.hand&&!g.hand.bot&&onl&&clWatch(g)){
     h=`<div class="ps-card ps-small"><div class="ps-kick">NEXT SHOOTER · STATION ${clBlock(g).st}</div><div class="ps-hand">${g.cur.avatar?'<span class="ah-av">'+avHTML(g.cur.avatar)+'</span>':''}<b>${esc(g.cur.name)}</b></div></div>`;
@@ -35012,7 +35018,7 @@ function blPaintOv(g){
       <div class="ps-note" style="text-align:center">The host chooses the game and the aim help. Choose your ball while you wait.</div>
       <div class="ps-grp">YOUR BALL</div>${blBallCards(g,pr,true,{id:pr.ball,fx:pr.fx})}
       <div class="ps-ppl">${g.players.map(p=>`<span>${p.avatar?'<span class="ah-av">'+avHTML(p.avatar)+'</span>':''}${esc(p.name)}</span>`).join('')}</div>
-      <div class="ps-note" style="text-align:center;margin-top:.8rem;">Waiting for the host to start the game…</div></div>`;
+      ${waitHTML('Waiting for the host to start the game…')}</div>`;
   }else if(g.phase==='setup'){
     const MD={classic:['🎳','CLASSIC','Ten frames. The real thing.'],quick:['⚡','QUICK GAME','Five frames. A fast family game.'],practice:['🎯','PRACTICE','Unlimited balls. Find your line.'],splits:['🧩','SPLIT CHALLENGE','Ten famous splits, two balls each. Convert them all.']};
     h=`<div class="ps-card"><div class="ps-kick">OUR TABLE</div><img class="bl-logo" src="assets/games/bl_logo.png" alt="Bowling"><div class="ps-sub">FIND THE LINE · FEEL THE SPIN · KNOCK THEM DOWN</div>
@@ -35849,7 +35855,7 @@ function acPaintOv(g){
       ${onl&&!host?'':sec('place','PLACE & LEVEL',AC_VENUES[pr.venue]+' · '+AC_LV[pr.lv].n,`<div class="ps-grp">PLACE</div>${seg(Object.keys(AC_VENUES).map(k=>[k,(acLocked('venue',k)?'🔒 ':'')+AC_VENUES[k]+(acLocked('venue',k)?' · '+AC_UNLOCK.venue[k]+'★':'')]),pr.venue,'venue')}<div class="ps-grp">LEVEL</div>${seg(Object.keys(AC_LV).map(k=>[k,(acLocked('lv',k)?'🔒 ':'')+AC_LV[k].n.toUpperCase()+(acLocked('lv',k)?' · '+AC_UNLOCK.lv[k]+'★':'')]),pr.lv,'lv')}<div class="ps-note">${esc(AC_LV[pr.lv].about)}</div>`)}
       ${onl&&!host?'':sec('ctrl','CONTROLS & AIM',(pr.ctrl==='pro'?'Pro':'Easy')+' · aim help '+pr.assist+' · looking '+pr.sens,`<div class="ps-grp">CONTROLS</div>${seg([['easy','EASY · TAP TO LOCK ON'],['pro','PRO · FREE AIM']],pr.ctrl,'ctrl')}<div class="ps-note">${pr.ctrl==='easy'?'Tap a target and the sight glides onto it. A drag nudges it a little. Hold the DRAW button, breathe and lift to shoot. If you do not tap, the target nearest to the middle is locked when you draw.':'Drag on the scenery to turn the view and aim yourself.'}</div><div class="ps-grp">AIM HELP</div>${seg([['off','OFF'],['low','LOW'],['high','HIGH']],pr.assist,'assist')}<div class="ps-note">${pr.assist==='high'?'The sight is gently drawn to the nearest target, with the lead for a moving one and the wind. You still have to hold, breathe and release.':pr.assist==='low'?'A light pull towards the nearest target.':'No help: pure aiming.'}</div><div class="ps-grp">LOOKING AROUND</div>${seg([['slow','SLOW'],['normal','NORMAL'],['fast','FAST']],pr.sens,'sens')}`)}
       <div class="ps-ppl">${g.players.map(p=>`<span>${p.avatar?'<span class="ah-av">'+avHTML(p.avatar)+'</span>':''}${esc(p.name)}${p.bot?' · '+AC_BOT[p.bot].n.toLowerCase()+' robot':''}</span>`).join('')}</div>
-      ${onl&&!host?'<div class="ps-note" style="text-align:center;margin-top:.8rem;">Waiting for the host to start the trail…</div>':`<button class="btn btn-gold ps-go" data-acact="start">${onl?'START FOR EVERYONE':sm?'SHOOT AGAIN':'TO THE TRAIL'}</button>`}
+      ${onl&&!host?waitHTML('Waiting for the host to start the trail…'):`<button class="btn btn-gold ps-go" data-acact="start">${onl?'START FOR EVERYONE':sm?'SHOOT AGAIN':'TO THE TRAIL'}</button>`}
       <div class="ps-fine">Two thumbs: <b>drag on the scenery</b> with one to look around and aim (it gets finer when you draw). <b>Hold the big DRAW button</b> on the right with the other: the string comes back by itself, the bow bends and the view zooms in. The view breathes: shoot in the gold part of the wave. <b>Lift the button finger to release.</b> The sight is set for the target in the middle of the view; the wind pushes the arrow, so aim into it.</div></div>`;
   }else if(g.phase==='hand'&&g.hand){
     h=`<div class="ps-card ps-small"><div class="ps-kick">${g.mode==='time'?'TIME ATTACK · '+g.tl+' SECONDS':esc((g.st&&g.st.n||'').toUpperCase())+' · ARROW '+g.nowArrow}</div><div class="ps-hand">${g.cur.avatar?'<span class="ah-av">'+avHTML(g.cur.avatar)+'</span>':''}<b>${esc(g.cur.name)}</b></div><button class="btn btn-gold ps-go" data-acact="ready">READY</button></div>`;
@@ -35918,6 +35924,8 @@ function acChipsHTML(){
 
 /* ════════ SETUP ════════ */
 // The setup page and the lobby show players and the start button first; rules and options stay folded until asked for.
+// Every "please wait" looks the same: the gold crown of the winner screen, by candlelight.
+function waitHTML(text){return`<div class="wait-card" role="status"><span class="wait-glow"><img src="assets/ui/crown.png" alt=""></span><p>${text}</p></div>`;}
 function moreOptsHTML(inner){
   if(!inner.trim())return'';
   return`<button type="button" class="ov-morebtn" data-a="more-opts" aria-expanded="${!!G.moreOpts}">${G.moreOpts?'▾ Fewer options':'▸ More options'}</button><div class="more-opts"${G.moreOpts?'':' hidden'}>${inner}</div>`;
@@ -36302,7 +36310,7 @@ function rLobby(){
       ${game.id==='vault'&&G.isHost?vtOptionsHTML():''}
       ${game.id==='escape'&&G.isHost?esOptionsHTML():''}
       ${G.isHost?`<button class="btn btn-gold btn-full" data-a="start" ${canStart?'':'disabled'}>${canStart?`▶ Start Game — ${players.length} players`:'Waiting for at least '+minStart+' players…'}</button>`:
-      `<div style="text-align:center;padding:.4rem"><img src="assets/ui/empty_wait.png" alt="" style="height:7rem;width:auto;max-width:90%"><p style="padding:.4rem;color:var(--paper3);font-size:.85rem;margin:0">Waiting for the host to start…</p></div>`}
+      waitHTML('Waiting for the host to start…')}
       ${moreOptsHTML(`${game.id==='drawit'&&G.isHost?dwOptionsHTML():''}${game.id==='liarsdice'&&G.isHost?ldOptionsHTML():''}${game.id==='bingo'&&G.isHost?bgOptionsHTML():''}${game.id==='fourrow'&&G.isHost?c4OptionsHTML():''}${game.id==='chainreaction'&&G.isHost?crOptionsHTML():''}${game.id==='realms'&&G.isHost?rlOptionsHTML():''}${game.id==='realms'&&G.isHost?rlBotsHTML(players):''}${game.id==='wordspin'&&G.isHost?wsOptionsHTML():''}${game.id==='tablemind'&&G.isHost?tmOptionsHTML():''}${game.id==='tablemind'?tmHcapSelfHTML():''}${game.id==='blackwater'&&G.isHost?bwOptionsHTML():''}${game.id==='mayhem'&&G.isHost?mhOptionsHTML():''}`)}
     </div>
   </div>`;
