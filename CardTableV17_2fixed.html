@@ -1689,6 +1689,24 @@ body[data-table-age="3"] .felt-table{filter:sepia(.18) saturate(1.2) contrast(1.
 .c4-board{display:grid;grid-template-columns:repeat(7,1fr);gap:.26rem;width:100%;max-width:27rem;padding:.42rem;border-radius:15px;border:.65rem solid transparent;
   background:linear-gradient(180deg,#0e2b20,#06150f) padding-box,linear-gradient(155deg,#f3dc92 0%,#c79a3a 28%,#8a6420 60%,#c79a3a 85%,#f3dc92) border-box;
   box-shadow:inset 0 5px 16px rgba(0,0,0,.9),0 14px 34px rgba(0,0,0,.65),0 0 0 1px #3a2810;}
+.game-fourrow .c4-board{max-width:min(100%,46rem,calc((100vh - 19rem)*1.16));min-width:min(100%,19rem);gap:clamp(.26rem,1.1vw,.6rem);}
+.game-fourrow .c4-col{gap:clamp(.26rem,1.1vw,.6rem);}
+.c4-seats{display:flex;gap:.6rem;justify-content:center;padding:.5rem .6rem;}
+.c4-seat{flex:1;max-width:15rem;display:flex;align-items:center;gap:.6rem;padding:.45rem .7rem;border-radius:14px;border:2px solid rgba(255,255,255,.1);background:rgba(8,14,11,.82);opacity:.65;transition:opacity .2s,box-shadow .2s;}
+.c4-seat.active,.c4-seat.won{opacity:1;}
+.c4-seat.c4-p1.active,.c4-seat.c4-p1.won{border-color:#ff5a4e;box-shadow:0 0 18px rgba(255,90,78,.55);}
+.c4-seat.c4-p2.active,.c4-seat.c4-p2.won{border-color:#f4c93a;box-shadow:0 0 18px rgba(244,201,58,.55);}
+.c4-face{position:relative;width:2.6rem;height:2.6rem;flex:none;}
+.c4-face .av-img,.c4-face>img{width:100%;height:100%;border-radius:50%;object-fit:cover;}
+.c4-face .c4-dot{position:absolute;right:-.2rem;bottom:-.2rem;width:1.15rem;height:1.15rem;border:2px solid #0a120e;}
+.c4-who{display:flex;flex-direction:column;text-align:left;min-width:0;}
+.c4-who b{font-family:var(--serif);font-size:1.05rem;color:var(--paper);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.c4-who em{font-style:normal;font-size:.72rem;color:var(--paper2);}
+.c4-turn1 .c4-cell.land{box-shadow:inset 0 0 0 3px rgba(255,90,78,.75),inset 0 3px 7px rgba(0,0,0,.9);}
+.c4-turn2 .c4-cell.land{box-shadow:inset 0 0 0 3px rgba(244,201,58,.75),inset 0 3px 7px rgba(0,0,0,.9);}
+.c4-turn1 .c4-col.can:active .c4-cell.land{background:#b6221b;}
+.c4-turn2 .c4-col.can:active .c4-cell.land{background:#b8860b;}
+.c4-felt.done .c4-cell.d1:not(.win),.c4-felt.done .c4-cell.d2:not(.win){opacity:.4;}
 .c4-col{display:flex;flex-direction:column;gap:.26rem;padding:0;background:transparent;border:0;border-radius:11px;cursor:default;font:inherit;}
 .c4-col.can{cursor:pointer;}
 .c4-col.can:hover,.c4-col.can:focus-visible{background:rgba(255,235,170,.13);outline:none;}
@@ -1763,6 +1781,8 @@ body[data-table-age="3"] .felt-table{filter:sepia(.18) saturate(1.2) contrast(1.
 .mh-felt.dim{filter:brightness(.82) saturate(.9);}
 .mh-cam{width:100%;display:flex;flex-direction:column;align-items:center;gap:.7rem;transition:transform .8s cubic-bezier(.2,.8,.2,1);}
 .mh-cam.zoom{transform:scale(1.05);}
+.game-mayhem .mh-cam .mh-board{max-width:min(100%,46rem,calc((100vh - 26rem)*1.14));min-width:min(100%,19rem);}
+.game-mayhem .mh-well,.game-mayhem .mh-col{gap:clamp(.26rem,1vw,.55rem);}
 .mh-cam.shake{animation:mh-shake .55s cubic-bezier(.36,.07,.19,.97) both;}
 @keyframes mh-shake{0%,100%{transform:translate(0,0);}15%{transform:translate(-7px,3px) rotate(-.4deg);}30%{transform:translate(6px,-4px) rotate(.4deg);}45%{transform:translate(-5px,2px);}60%{transform:translate(4px,-2px);}80%{transform:translate(-2px,1px);}}
 /* the board: a brass frame around a recessed green well */
@@ -6618,7 +6638,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=538;
+const APP_BUILD=539;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -16912,6 +16932,7 @@ async function oC4Drop(c){
 }
 
 /* ── 4 in a Row: the table ── */
+function c4SeatHTML(pl,i,on,won,extra){return`<span class="c4-seat c4-p${i+1}${on?' active':''}${won?' won':''}"><span class="c4-face">${pl.avatar?avHTML(pl.avatar):''}<i class="c4-dot c4-d${i+1}"></i></span><span class="c4-who"><b>${esc(pl.name)}</b><em>${won?'Four in a row!':on?'To move':'&nbsp;'}${extra||''}</em></span></span>`;}
 function rFourRowTable(){
   const online=G.isOnline,state=online?G.srv:null;
   const players=online?(state?.players||[]):G.lp;
@@ -16923,10 +16944,11 @@ function rFourRowTable(){
   const idx=online?(state?.curIdx||0):G.lcur%2;
   const winCells=new Set((f.win?f.win.cells:[]).map(([r,c])=>r+','+c));
   const seat=i=>players[i]||{name:'—',avatar:null};
-  const pills=[0,1].map(i=>`<span class="y-standing-pill c4-pill c4-p${i+1}${i===idx&&!f.over?' active':''}"><i class="c4-dot c4-d${i+1}"></i>${esc(seat(i).name)}</span>`).join('');
+  const pills=[0,1].map(i=>c4SeatHTML(seat(i),i,i===idx&&!f.over,!!(f.win&&f.win.who===i+1))).join('');
   const colHTML=Array.from({length:C4_COLS},(_,c)=>{
     const full=c4DropRow(f.board,c)<0;
     let cells='';
+    const can=acts&&!full,land=can?c4DropRow(f.board,c):-1;
     for(let r=0;r<C4_ROWS;r++){
       const v=f.board[r][c];
       const isLast=f.last&&f.last.r===r&&f.last.c===c;
@@ -16934,9 +16956,9 @@ function rFourRowTable(){
       if(v)cls.push('d'+v);
       if(isLast)cls.push('drop');
       if(winCells.has(r+','+c))cls.push('win');
+      if(r===land)cls.push('land');
       cells+=`<span class="${cls.join(' ')}" ${isLast?`style="--fall:${r+1}"`:''}></span>`;
     }
-    const can=acts&&!full;
     return`<button class="c4-col${can?' can':''}" ${can?`data-a="c4drop" data-c="${c}"`:'disabled'} aria-label="Drop in column ${c+1}${full?' (full)':''}">${cells}</button>`;
   }).join('');
   let hint;
@@ -16950,8 +16972,8 @@ function rFourRowTable(){
       <div class="gb-turn${mine&&!f.over?' mine':''}">${avChar(p.avatar)} ${esc(p.name)}’s turn</div>
       <div class="gb-right">${rulesBtn()}${quitBtn()}${sndBtn()}</div>
     </div>
-    <div class="y-standings-strip">${pills}</div>
-    <div class="felt-table c4-felt${mine&&!f.over?' my-turn':''}" style="flex:0 0 auto;min-height:0;max-height:none;padding:1rem .6rem;gap:.8rem;">
+    <div class="c4-seats">${pills}</div>
+    <div class="felt-table c4-felt c4-turn${idx+1}${f.over?' done':''}${mine&&!f.over?' my-turn':''}" style="flex:1 1 auto;min-height:0;max-height:none;padding:1rem .6rem;gap:.8rem;justify-content:center;">
       <div class="c4-board" role="group" aria-label="The board, seven columns">${colHTML}</div>
       <div class="y-hint">${hint}</div>
       ${!mine&&online&&!f.over?awayIndicatorHTML(p.id,p.name):''}
@@ -18047,7 +18069,7 @@ function rMayhemTable(){
   const threats=acts&&!armed?c4ThreatCols(mh.board,opp):[];
   const seat=i=>players[i]||{name:'—',avatar:null};
   const left=i=>(mh.hands[i]||[]).length;
-  const pills=[0,1].map(i=>`<span class="y-standing-pill c4-pill c4-p${i+1}${i===idx&&!mh.over?' active':''}"><i class="c4-dot c4-d${i+1}"></i>${esc(seat(i).name)}<i class="c4-pw">${'✦'.repeat(left(i))||'·'}</i></span>`).join('');
+  const pills=[0,1].map(i=>c4SeatHTML(seat(i),i,i===idx&&!mh.over,!!(mh.win&&mh.win.who===i+1),`<i class="c4-pw">${'✦'.repeat(left(i))}</i>`)).join('');
   const colHTML=Array.from({length:C4_COLS},(_,c)=>{
     const full=c4DropRow(mh.board,c)<0;
     let cells='';
@@ -18105,8 +18127,8 @@ function rMayhemTable(){
       <div class="gb-turn${mine&&!mh.over&&!seq?' mine':''}">${seq?`${avChar(seat(fx.who-1).avatar)} ${esc(seat(fx.who-1).name)} plays ${MH_INFO[fx.kind].name}…`:`${avChar(p.avatar)} ${esc(p.name)}’s turn`}</div>
       <div class="gb-right">${rulesBtn()}${quitBtn()}${sndBtn()}</div>
     </div>
-    <div class="y-standings-strip">${pills}</div>
-    <div class="felt-table mh-felt${mine&&!mh.over?' my-turn':''}${seq?' dim':''}" style="flex:0 0 auto;min-height:0;max-height:none;padding:1rem .6rem;gap:.7rem;">
+    <div class="c4-seats">${pills}</div>
+    <div class="felt-table mh-felt${mine&&!mh.over?' my-turn':''}${seq?' dim':''}" style="flex:1 1 auto;min-height:0;max-height:none;padding:1rem .6rem;gap:.7rem;justify-content:center;">
       <div class="${camCls}">
         <div class="mh-board${seq?' live':''}"><div class="mh-well" role="group" aria-label="The board, seven columns">${colHTML}</div>${announce}</div>
         <div class="y-hint${threats.length?' c4-warn-hint':''}">${hint}</div>
