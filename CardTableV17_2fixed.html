@@ -3527,6 +3527,27 @@ button.bg-power-tokens.ready{border-color:var(--gold2);animation:bg-cell-call .9
 .game-shutbox .stb-dice .pig-die{--d:clamp(4.6rem,16vmin,8rem);width:var(--d);height:var(--d);border-radius:18%;padding:calc(var(--d)*.12);}
 .game-shutbox .stb-dice .pig-die .pip{width:calc(var(--d)*.17);height:calc(var(--d)*.17);}
 
+/* Dice Duel: the table takes the screen, and the dice are large enough to tap */
+.game-dicedual .felt-table.dd-felt{flex:1 1 auto!important;max-height:none!important;min-height:0;scrollbar-width:none;}
+.game-dicedual .dd-stage{gap:clamp(.75rem,2.4vh,1.6rem);}
+.game-dicedual .dd-tray:not(.small){--d:clamp(3rem,12vmin,6.2rem);gap:clamp(.4rem,1.6vw,.9rem);flex-wrap:nowrap;}
+.game-dicedual .dd-tray:not(.small) .dd-die{width:var(--d);height:var(--d);flex:none;border-radius:18%;padding:calc(var(--d)*.12);}
+.game-dicedual .dd-tray:not(.small) .dd-die .pip{width:calc(var(--d)*.17);height:calc(var(--d)*.17);}
+.game-dicedual .dd-tray.small .dd-die{width:clamp(1.55rem,5.5vmin,2.8rem);height:clamp(1.55rem,5.5vmin,2.8rem);}
+.game-dicedual .dd-tray.small .dd-die .pip{width:clamp(.24rem,.9vmin,.45rem);height:clamp(.24rem,.9vmin,.45rem);}
+.game-dicedual .dd-combo-now{font-size:1.35rem;}
+.game-dicedual .dd-throws,.game-dicedual .dd-opp-status{font-size:.85rem;}
+.game-dicedual .dd-seat-name{font-size:1rem;}
+.game-dicedual .dd-seat-score{font-size:2rem;}
+.game-dicedual .dd-seat-av{width:3rem;height:3rem;}
+.game-dicedual .btn{font-size:1.25rem;padding:1rem 1.8rem;}
+/* Old Maid: text to match the larger cards */
+.game-lepouilleux .bp-turn-banner{font-size:1.05rem;}
+.game-lepouilleux .bp-match-hint{font-size:.95rem;}
+.game-lepouilleux .bp-roster-item{font-size:.95rem;}
+.game-lepouilleux .bp-hand-lbl{font-size:.95rem;}
+.game-lepouilleux .felt-table.bp-felt{max-height:none!important;justify-content:safe center!important;scrollbar-width:none;}
+
 /* ════════ ROULETTE ════════ */
 .roul-history-strip{display:flex;gap:.35rem;flex-wrap:wrap;justify-content:center;padding:.5rem .85rem 0;flex-shrink:0;overflow-x:auto;}
 .roul-hist-empty{font-size:.7rem;color:var(--paper3);}
@@ -6696,7 +6717,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=544;
+const APP_BUILD=545;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -37818,6 +37839,12 @@ function bpConfirmMatch(movingCid,targetCid){
 // ticket doesn't need secrecy to stay fair, but the entire fun of this game is the mystery of who's
 // holding le pouilleux, so nothing but the current, already-passed-the-device player's own hand is
 // ever shown face-up. Everyone else is always just a name, an avatar and a card-back count.
+// Both rows of cards share what is left of the screen: the fewer cards, the bigger they are (never smaller than before on a phone).
+function bpCardW(n){
+  const w=Math.min(window.innerWidth||390,900)-70,h=Math.max(260,(window.innerHeight||800)-430);
+  const fit=Math.floor(Math.sqrt(w*h/(Math.max(1,n)*1.43))*.86);
+  return Math.max(Math.round(HW*.42),Math.min(Math.round(HW*.9),fit));
+}
 function rBlackPeterTable(){
   const online=G.isOnline,state=online?G.srv:null;
   const players=online?(state?.players||[]):G.lp;
@@ -37837,7 +37864,8 @@ function rBlackPeterTable(){
   // cards into one row, so this deliberately does NOT reuse HW/HH (sized for a Mau Mau/poker hand of
   // 5-13): at that size a full Le Pouilleux hand simply doesn't fit, no matter how much the felt
   // scrolls. A little under half that keeps the real card art while actually fitting several rows.
-  const cw=Math.round(HW*.42),ch=Math.round(HH*.42);
+  const bpN=(offerer.bpHand||[]).length+(me.bpHand||[]).length;
+  const cw=bpCardW(bpN),ch=Math.round(cw*1.43);
   const turnHTML=canDraw
     ?`<div class="bp-turn-banner mine">👉 Draw a card from ${esc(offerer.name)}!</div>`
     :myTurn?`<div class="bp-turn-banner mine">✅ Match anything left, then pass when you're ready</div>`
