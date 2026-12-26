@@ -3837,7 +3837,7 @@ html:not([data-anim="off"]) .float-r .rx,html:not([data-anim="off"]) .v13-reacti
    reaction on the other player's device already has sync latency eating into how long they have to
    notice it, so the visible window needs to be generous, not just the total duration. */
 @keyframes float-up-storm{0%{opacity:1;transform:translateY(0) scale(.8) rotate(0deg);}10%{opacity:1;transform:translateY(-12px) scale(1.4) rotate(-6deg);}65%{opacity:1;transform:translateY(-85px) scale(1.25) rotate(-2deg);}100%{opacity:0;transform:translateY(-135px) scale(1.1) rotate(6deg);}}
-/* the ⋯ panel with every reaction, grouped by feeling */
+/* the ＋ panel with every reaction, grouped by feeling */
 .react-more{position:absolute;left:50%;transform:translateX(-50%);bottom:100%;z-index:60;width:min(100%,34rem);display:flex;flex-wrap:wrap;gap:.35rem .9rem;justify-content:center;padding:.6rem .6rem .5rem;background:rgba(9,16,12,.99);border:1px solid rgba(212,168,67,.35);border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.55);}
 .react-wrap{position:relative;flex-shrink:0;}
 .rm-grp{display:flex;flex-direction:column;align-items:center;gap:.15rem;}
@@ -5594,7 +5594,7 @@ function iconHome(){return `<svg class="icon-svg" viewBox="0 0 24 24" fill="none
 function iconCards(){return `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="6" width="12" height="16" rx="2"/><rect x="8.8" y="2" width="12" height="16" rx="2"/></svg>`;}
 function iconChip(){return `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3M6.34 6.34l2.12 2.12M15.54 15.54l2.12 2.12M6.34 17.66l2.12-2.12M15.54 8.46l2.12-2.12"/></svg>`;}
 // Table talk reactions. The strip shows the first 7 on a phone, 10 on a small tablet and all 12 on a wide screen (CSS),
-// and the ⋯ button opens every reaction, grouped by feeling. Each game moves the 3 reactions that fit it to the front.
+// and the ＋ button opens every reaction, grouped by feeling. Each game moves the 3 reactions that fit it to the front.
 // our own painted reaction stickers (the phone's emoji stay as the fallback and as the alt text)
 const RX_CODE={'😂':'1f602','😱':'1f631','👏':'1f44f','🔥':'1f525','❤':'2764','👀':'1f440','💀':'1f480','😏':'1f60f','😈':'1f608','🤔':'1f914','🎉':'1f389','🙈':'1f648','🏆':'1f3c6','🫡':'1fae1','😎':'1f60e','🤯':'1f92f','🫣':'1fae3','💥':'1f4a5','😭':'1f62d','🤦':'1f926','🙄':'1f644','🙏':'1f64f','🤞':'1f91e','💪':'1f4aa'};
 function rxIcon(e){const c=RX_CODE[String(e).replace(/️/g,'')];return c?'<img class="rx" src="assets/react/'+c+'.png" alt="'+e+'" draggable="false">':esc(e);}
@@ -6668,7 +6668,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=541;
+const APP_BUILD=542;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -39759,8 +39759,9 @@ document.addEventListener('click',e=>{
   else if(a==='react-close'){G.reactOpen=false;G.reactMore=false;const w=document.querySelector('.react-wrap');if(w)w.outerHTML=talkStripHTML();else render();}
   else if(a==='react'){
     const r=t.getAttribute('data-r');
-    // a pick from the ⋯ panel closes it (without a re-render, so the emoji already floating is not cut short)
+    // a pick from the ＋ panel closes it (without a re-render, so the emoji already floating is not cut short)
     if(G.reactMore){G.reactMore=false;const pn=document.querySelector('.react-more');if(pn)pn.remove();const tg=document.querySelector('.react-more-toggle');if(tg){tg.classList.remove('on');tg.setAttribute('aria-expanded','false');}}
+    try{localStorage.setItem('ct_rx_last',r);}catch(e){}
     sendTalk({kind:'emoji',emoji:r});
     if(G.reactOpen){G.reactOpen=false;const w=document.querySelector('.react-wrap');if(w)w.outerHTML=talkStripHTML();}   // one reaction, then the bar folds away again
   }
@@ -40041,13 +40042,19 @@ async function sendTalk(entry){
     }
   }
 }
+// The strip itself holds only four: the game's own three and the last one sent from this device (or 😂). All the others are behind ＋.
+function reactionFavs(gid){
+  const top=reactionsFor(gid).slice(0,3);let last='';try{last=localStorage.getItem('ct_rx_last')||'';}catch(e){}
+  const known=REACTION_GROUPS.some(g=>g[1].includes(last));
+  return[...top,known&&!top.includes(last)?last:REACTION_DEFAULT.find(e=>!top.includes(e))];
+}
 function talkStripHTML(){
   const gid=G.isOnline?(G.srv&&G.srv.gameId):G.selGame;
   const collapsible=gid==='wordspin'||gid==='tablemind';
   if(collapsible&&!G.reactOpen&&!G.reactMore&&!G.talkOpen)return`<div class="react-wrap"><div class="react-strip"><button class="rb react-open" data-a="react-open" aria-label="Reactions">😀</button></div></div>`;
   const btn=(r,cls)=>`<button class="rb${cls?' '+cls:''}" data-a="react" data-r="${r}" aria-label="React with ${r}">${rxIcon(r)}</button>`;
-  const reacts=reactionsFor(gid).map((r,k)=>btn(r,k>=10?'rb-wide':k>=7?'rb-mid':'')).join('');
-  const more=`<button class="rb react-more-toggle${G.reactMore?' on':''}" data-a="react-more" aria-label="More reactions" aria-expanded="${!!G.reactMore}">⋯</button>`;
+  const reacts=reactionFavs(gid).map(r=>btn(r)).join('');
+  const more=`<button class="rb react-more-toggle${G.reactMore?' on':''}" data-a="react-more" aria-label="More reactions" aria-expanded="${!!G.reactMore}">＋</button>`;
   const toggle=`<button class="rb talk-toggle${G.talkOpen?' on':''}" data-a="talk-toggle" aria-label="Say something">💬</button>`;
   const panel=G.reactMore?`<div class="react-more" role="group" aria-label="All reactions">${REACTION_GROUPS.map(([n,list])=>`<div class="rm-grp"><span class="rm-lbl">${n}</span><div class="rm-row">${list.map(r=>btn(r,'rb-sm')).join('')}</div></div>`).join('')}</div>`:'';
   const compose=G.talkOpen?`<div class="talk-compose">
