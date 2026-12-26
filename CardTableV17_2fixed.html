@@ -40104,19 +40104,33 @@ function talkStripHTML(){
   return`<div class="react-wrap">${panel}<div class="react-strip">${reacts}${more}${toggle}${close}</div></div>${compose}`;
 }
 
+// An invite link (?room=CODE) is used once. It is then taken out of the address, so a reload or an update starts on Home.
+// A home screen icon or an old tab saved with the link still carries it: the same code is ignored after three hours.
+function inviteFromUrl(){
+  const room=(new URLSearchParams(location.search).get('room')||'').toUpperCase();if(!room)return null;
+  let seen={};try{seen=JSON.parse(localStorage.getItem('ct_invites')||'{}')||{};}catch(e){}
+  if(seen[room]&&Date.now()-seen[room]>3*3600e3){dropInviteFromUrl();return null;}
+  if(!seen[room]){seen[room]=Date.now();try{localStorage.setItem('ct_invites',JSON.stringify(Object.fromEntries(Object.entries(seen).slice(-20))));}catch(e){}}
+  return room;
+}
+function dropInviteFromUrl(){
+  try{const u=new URL(location.href);if(!u.searchParams.has('room'))return;u.searchParams.delete('room');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}catch(e){}
+}
+
 window.addEventListener('load',()=>{
   applyFeltTheme(localStorage.getItem('ct_felt_theme')||'emerald');
   applyTableAge();
   syncMyFamilyEntry();
-  const room=new URLSearchParams(location.search).get('room');
+  const room=inviteFromUrl();
   resumeOnlineSession().then(resumed=>{
+    dropInviteFromUrl();
     if(resumed)return;
     if(room){
       // Bake the code into G (like every other input's value) rather than poking the DOM element
       // directly — a poked .value survives only until the next render, and the family-history
       // fetch resolving in the background (or any other render trigger) was silently wiping the
       // pre-filled code back to empty before the link-opener ever got to tap Join.
-      G.joinCode=room.toUpperCase();G.scr='online';render();
+      G.joinCode=room;G.scr='online';render();
       toast(`Room ${room} — enter your name and tap Join`);
     }
     else{render();maybeShowFirstRunWelcome();}
