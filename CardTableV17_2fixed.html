@@ -554,6 +554,7 @@ body.has-mnav #s-trophies,body.has-mnav #s-family,body.has-mnav #s-player{paddin
 .ov-simple>.ac-modes{margin-top:.8rem;}
 .ov-morebtn{display:block;width:100%;margin-top:1rem;padding:.8rem;border-radius:12px;border:1px solid rgba(230,195,106,.35);background:rgba(255,255,255,.04);color:var(--paper2);font:inherit;font-size:.85rem;cursor:pointer;}
 .ov-more{margin-top:.4rem;}
+.more-opts:not([hidden]){display:flex;flex-direction:column;gap:.8rem;}
 .ps-fine{font-size:.58rem;color:#7f8d82;margin-top:.7rem;line-height:1.4;}
 .ps-hand{display:flex;align-items:center;justify-content:center;gap:.7rem;margin:.9rem 0 .2rem;font:700 1.2rem 'Cinzel',serif;color:#F4EBD0;}
 .ps-hand .ah-av{width:42px;height:42px;display:inline-flex;}
@@ -6617,7 +6618,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=537;
+const APP_BUILD=538;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -35870,6 +35871,11 @@ function acChipsHTML(){
 }
 
 /* ════════ SETUP ════════ */
+// The setup page and the lobby show players and the start button first; rules and options stay folded until asked for.
+function moreOptsHTML(inner){
+  if(!inner.trim())return'';
+  return`<button type="button" class="ov-morebtn" data-a="more-opts" aria-expanded="${!!G.moreOpts}">${G.moreOpts?'▾ Fewer options':'▸ More options'}</button><div class="more-opts"${G.moreOpts?'':' hidden'}>${inner}</div>`;
+}
 function rSetup(){
   const game=currentGame();
   const pRows=G.lp.map((p,i)=>{
@@ -35900,20 +35906,11 @@ function rSetup(){
         <div><div style="font-size:.68rem;color:var(--paper3);margin-bottom:.3rem;">Bet per hand</div><input class="inp" type="number" min="5" max="500" value="${G.bjBet}" data-role="bjbet" style="text-align:center;font-family:var(--serif);font-size:1.1rem;"></div>
         <div style="margin-top:.65rem;font-size:.7rem;color:var(--paper3);">Each player starts with ${DEFAULT_CHIPS.toLocaleString()} chips and plays against the dealer.</div>
       </div>`:''}
-      ${game.id==='maumau'?`<div class="panel"><div class="panel-lbl">House Rules</div><div class="hr-grid">${hrD.map(({k,n,d})=>`<div class="hr-tog${G.hr[k]?' on':''}" data-a="hr" data-k="${k}"><div class="hr-row"><span class="hr-nm">${n}</span><span class="hr-chk">${G.hr[k]?'✓':''}</span></div><span class="hr-desc">${d}</span></div>`).join('')}</div></div>`:''}
-      ${game.id==='drawit'?dwOptionsHTML():''}
-      ${game.id==='liarsdice'?ldOptionsHTML():''}
-      ${game.id==='bingo'?bgOptionsHTML():''}
       ${tourBtnHTML(game.id)}
       ${guestToggleHTML()}
-      ${game.id==='fourrow'?c4OptionsHTML():''}
-      ${game.id==='chainreaction'?crOptionsHTML():''}
-      ${game.id==='realms'?rlOptionsHTML():''}
-      ${game.id==='wordspin'?wsOptionsHTML():''}${game.id==='tablemind'?tmOptionsHTML():''}
-      ${game.id==='blackwater'?bwOptionsHTML():''}
-      ${game.id==='mayhem'?mhOptionsHTML():''}
       ${game.id==='tension'?tnOptionsHTML():''}
       <button class="btn btn-gold btn-full" data-a="deal" style="padding:1rem;">${startLabel(game)}</button>
+      ${moreOptsHTML(`${game.id==='maumau'?`<div class="panel"><div class="panel-lbl">House Rules</div><div class="hr-grid">${hrD.map(({k,n,d})=>`<div class="hr-tog${G.hr[k]?' on':''}" data-a="hr" data-k="${k}"><div class="hr-row"><span class="hr-nm">${n}</span><span class="hr-chk">${G.hr[k]?'✓':''}</span></div><span class="hr-desc">${d}</span></div>`).join('')}</div></div>`:''}${game.id==='drawit'?dwOptionsHTML():''}${game.id==='liarsdice'?ldOptionsHTML():''}${game.id==='bingo'?bgOptionsHTML():''}${game.id==='fourrow'?c4OptionsHTML():''}${game.id==='chainreaction'?crOptionsHTML():''}${game.id==='realms'?rlOptionsHTML():''}${game.id==='wordspin'?wsOptionsHTML():''}${game.id==='tablemind'?tmOptionsHTML():''}${game.id==='blackwater'?bwOptionsHTML():''}${game.id==='mayhem'?mhOptionsHTML():''}`)}
     </div>
   </div>`;
 }
@@ -36253,23 +36250,14 @@ function rLobby(){
       </div>
       ${tourBtnHTML(game.id)}
       ${G.isHost?guestToggleHTML():''}
-      ${game.id==='drawit'&&G.isHost?dwOptionsHTML():''}
-      ${game.id==='liarsdice'&&G.isHost?ldOptionsHTML():''}
-      ${game.id==='bingo'&&G.isHost?bgOptionsHTML():''}
-      ${game.id==='fourrow'&&G.isHost?c4OptionsHTML():''}
-      ${game.id==='chainreaction'&&G.isHost?crOptionsHTML():''}
       ${game.id==='realms'?rlColoursHTML(players):''}
-      ${game.id==='realms'&&G.isHost?rlOptionsHTML():''}
-      ${game.id==='realms'&&G.isHost?rlBotsHTML(players):''}
-      ${game.id==='wordspin'&&G.isHost?wsOptionsHTML():''}${game.id==='tablemind'&&G.isHost?tmOptionsHTML():''}${game.id==='tablemind'?tmHcapSelfHTML():''}
-      ${game.id==='blackwater'&&G.isHost?bwOptionsHTML():''}
-      ${game.id==='mayhem'&&G.isHost?mhOptionsHTML():''}
       ${game.id==='tension'&&G.isHost?tnOptionsHTML():''}
       ${game.id==='skull'&&G.isHost?skOptionsHTML():''}
       ${game.id==='vault'&&G.isHost?vtOptionsHTML():''}
       ${game.id==='escape'&&G.isHost?esOptionsHTML():''}
       ${G.isHost?`<button class="btn btn-gold btn-full" data-a="start" ${canStart?'':'disabled'}>${canStart?`▶ Start Game — ${players.length} players`:'Waiting for at least '+minStart+' players…'}</button>`:
       `<div style="text-align:center;padding:.4rem"><img src="assets/ui/empty_wait.png" alt="" style="height:7rem;width:auto;max-width:90%"><p style="padding:.4rem;color:var(--paper3);font-size:.85rem;margin:0">Waiting for the host to start…</p></div>`}
+      ${moreOptsHTML(`${game.id==='drawit'&&G.isHost?dwOptionsHTML():''}${game.id==='liarsdice'&&G.isHost?ldOptionsHTML():''}${game.id==='bingo'&&G.isHost?bgOptionsHTML():''}${game.id==='fourrow'&&G.isHost?c4OptionsHTML():''}${game.id==='chainreaction'&&G.isHost?crOptionsHTML():''}${game.id==='realms'&&G.isHost?rlOptionsHTML():''}${game.id==='realms'&&G.isHost?rlBotsHTML(players):''}${game.id==='wordspin'&&G.isHost?wsOptionsHTML():''}${game.id==='tablemind'&&G.isHost?tmOptionsHTML():''}${game.id==='tablemind'?tmHcapSelfHTML():''}${game.id==='blackwater'&&G.isHost?bwOptionsHTML():''}${game.id==='mayhem'&&G.isHost?mhOptionsHTML():''}`)}
     </div>
   </div>`;
 }
@@ -39399,6 +39387,7 @@ document.addEventListener('click',e=>{
   else if(a==='dw-credit'){dwToggleCredit(+t.getAttribute('data-seat'));}
   else if(a==='dw-end'){G.isOnline?oDwFinalize():dwEndRound();}
   else if(a==='dw-pick'){G.isOnline?oDwPick(+t.getAttribute('data-i')):dwPick(+t.getAttribute('data-i'));}
+  else if(a==='more-opts'){G.moreOpts=!G.moreOpts;render();}
   else if(a==='dw-level'){dwSetLevel(t.getAttribute('data-l'));}
   else if(a==='dw-theme'){dwSetTheme(t.getAttribute('data-t'));}
   else if(a==='dw-match'){dwSetMatch(t.getAttribute('data-m'));}
