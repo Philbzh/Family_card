@@ -3479,6 +3479,30 @@ button.bg-power-tokens.ready{border-color:var(--gold2);animation:bg-cell-call .9
 .ysc-row.total-row .ysc-name{font-family:var(--serif);font-weight:700;color:var(--gold2);}
 .ysc-row.total-row .ysc-val{font-size:1.1rem;color:var(--gold2);}
 
+/* Yahtzee: big dice, and a score sheet in two columns where the lines worth tapping stand out */
+.game-yahtzee .dice-tray{--d:clamp(3.4rem,11vw,6rem);gap:clamp(.45rem,2vw,1rem);flex-wrap:nowrap;}
+.game-yahtzee .die{width:var(--d);height:var(--d);flex:none;border-radius:18%;padding:calc(var(--d)*.12);}
+.game-yahtzee .die .pip{width:calc(var(--d)*.17);height:calc(var(--d)*.17);}
+.game-yahtzee [data-a="yroll"]{font-size:1.15rem;padding:.9rem 1.6rem;min-width:16rem!important;}
+.game-yahtzee .y-hint{font-size:.9rem;color:var(--paper2);}
+.game-yahtzee .y-standing-pill{font-size:1rem;padding:.35rem 1rem;}
+.game-yahtzee .y-standing-pill .av-img{width:1.8rem;height:1.8rem;}
+.game-yahtzee .y-scorecard{display:grid;grid-template-columns:1fr 1fr;align-content:start;column-gap:.7rem;width:auto;max-width:52rem;}
+.game-yahtzee .ysc-col{display:flex;flex-direction:column;gap:.3rem;min-width:0;}
+.game-yahtzee .total-row{grid-column:1/-1;}
+.game-yahtzee .ysc-row{padding:.7rem .8rem;}
+.game-yahtzee .ysc-name{font-size:1rem;}
+.game-yahtzee .ysc-val{font-size:1.15rem;}
+.game-yahtzee .ysc-row[data-face] .ysc-name::before{margin-right:.45rem;font-size:1.3em;vertical-align:-.08em;color:var(--gold2);}
+.ysc-row[data-face="1"] .ysc-name::before{content:'\2680';}.ysc-row[data-face="2"] .ysc-name::before{content:'\2681';}.ysc-row[data-face="3"] .ysc-name::before{content:'\2682';}
+.ysc-row[data-face="4"] .ysc-name::before{content:'\2683';}.ysc-row[data-face="5"] .ysc-name::before{content:'\2684';}.ysc-row[data-face="6"] .ysc-name::before{content:'\2685';}
+.game-yahtzee .ysc-row.open.scores{background:rgba(212,168,67,.2);border-color:rgba(240,204,96,.75);}
+.game-yahtzee .ysc-row.open.zero{background:rgba(255,255,255,.03);border-style:dashed;border-color:rgba(255,255,255,.18);}
+.game-yahtzee .ysc-row.open.zero .ysc-val{color:var(--paper3);}
+.game-yahtzee .ysc-row.best{box-shadow:0 0 0 2px #f4d477,0 0 18px rgba(244,212,119,.55);}
+.game-yahtzee .ysc-row.pending{opacity:.6;}
+@media(orientation:landscape) and (max-height:900px){.game-yahtzee .felt-table{padding:.6rem!important;gap:.4rem!important;}.game-yahtzee .dice-tray{--d:4.4rem;}.game-yahtzee [data-a="yroll"]{padding:.55rem 1.4rem;}.game-yahtzee .y-hint{display:none;}.game-yahtzee .ysc-section-lbl{padding:.2rem 0 0;}.game-yahtzee .ysc-row{padding:.3rem .8rem;}.game-yahtzee .ysc-col{gap:.2rem;}.game-yahtzee .ysc-row.bonus-row{padding:.1rem .8rem;gap:.2rem;}}
+
 /* ════════ ROULETTE ════════ */
 .roul-history-strip{display:flex;gap:.35rem;flex-wrap:wrap;justify-content:center;padding:.5rem .85rem 0;flex-shrink:0;overflow-x:auto;}
 .roul-hist-empty{font-size:.7rem;color:var(--paper3);}
@@ -6638,7 +6662,7 @@ function famPing(){try{if(_famCh)_famCh.send({type:'broadcast',event:'upd',paylo
 /* ═══════ A NEW VERSION IS READY ═══════
    An iPad keeps an open app alive for days, so "close and reopen" does not always load the new version.
    The build number below is the number of the cache in sw.js; the app asks the server what the newest one is. */
-const APP_BUILD=539;
+const APP_BUILD=540;
 let _updAsked=0;
 async function appCheckUpdate(force){
   try{
@@ -36688,12 +36712,13 @@ function rBattleTable(){
   </div>`;
 }
 
-function yScoreRowHTML(cat,p,dice,rolls,interactive){
+function yScoreRowHTML(cat,p,dice,rolls,interactive,best){
   const filled=p.scorecard[cat];
   const preview=(rolls>0&&filled===null)?yScoreForCategory(cat,dice,p.scorecard):null;
   const cls=filled!==null?'filled':(preview!==null?'open':'pending');
   const clickable=preview!==null&&interactive;
-  return`<div class="ysc-row ${cls}${(preview!==null&&!clickable)?' readonly':''}"${clickable?` data-a="yscore" data-cat="${cat}" role="button" tabindex="0" aria-label="Score ${Y_LABELS[cat]} for ${preview} points"`:''}>
+  const worth=clickable?(preview>0?' scores':' zero'):'',face=Y_UPPER.indexOf(cat)+1;
+  return`<div class="ysc-row ${cls}${(preview!==null&&!clickable)?' readonly':''}${worth}${best===cat?' best':''}"${face&&Y_UPPER.includes(cat)?` data-face="${face}"`:''}${clickable?` data-a="yscore" data-cat="${cat}" role="button" tabindex="0" aria-label="Score ${Y_LABELS[cat]} for ${preview} points"`:''}>
     <span class="ysc-name">${Y_LABELS[cat]}</span>
     <span class="ysc-val">${filled!==null?filled:(preview!==null?preview:'—')}</span>
   </div>`;
@@ -36724,6 +36749,9 @@ function rYahtzeeTable(){
     const lead=yTotalScore(byScore[0].scorecard)-yTotalScore(byScore[1].scorecard);
     if(lead>0)marginHTML=`<div class="y-margin">${avHTML(byScore[0].avatar,'y-margin-av')} ${esc(byScore[0].name)} leads by ${lead}</div>`;
   }
+  // the most valuable open line for these dice (Chance always fits, so it does not count)
+  let best=null,bestPts=0;
+  if(acts&&rolls>0)[...Y_UPPER,...Y_LOWER].forEach(c=>{if(c==='chance'||p.scorecard[c]!==null)return;const v=yScoreForCategory(c,dice,p.scorecard);if(v>bestPts){best=c;bestPts=v;}});
   return`<div id="s-table" class="scr on game-yahtzee">
     <div class="game-bar">
       <div class="gb-game">🎲 Yahtzee</div>
@@ -36739,15 +36767,18 @@ function rYahtzeeTable(){
       ${!mine?awayIndicatorHTML(p.id,p.name):''}
     </div>
     <div class="y-scorecard">
+      <div class="ysc-col">
       <div class="ysc-section-lbl">Upper Section</div>
-      ${Y_UPPER.map(cat=>yScoreRowHTML(cat,p,dice,rolls,acts)).join('')}
+      ${Y_UPPER.map(cat=>yScoreRowHTML(cat,p,dice,rolls,acts,best)).join('')}
       <div class="ysc-row bonus-row">
         <div class="ysc-bonus-toprow"><span class="ysc-name">Bonus (63+ → +35)</span><span class="ysc-val">${upperNow>=63?'✓ +35':upperNow+' / 63'}</span></div>
         <div class="ysc-bonus-bar"><div class="ysc-bonus-fill${upperNow>=63?' full':''}" style="width:${Math.min(100,Math.round(upperNow/63*100))}%"></div></div>
       </div>
+      </div><div class="ysc-col">
       <div class="ysc-section-lbl">Lower Section</div>
-      ${Y_LOWER.map(cat=>yScoreRowHTML(cat,p,dice,rolls,acts)).join('')}
+      ${Y_LOWER.map(cat=>yScoreRowHTML(cat,p,dice,rolls,acts,best)).join('')}
       ${p.scorecard.yahtzeeBonus>0?`<div class="ysc-row bonus-row"><span class="ysc-name">Yahtzee Bonus</span><span class="ysc-val">+${p.scorecard.yahtzeeBonus}</span></div>`:''}
+      </div>
       <div class="ysc-row total-row"><span class="ysc-name">Total</span><span class="ysc-val">${yTotalScore(p.scorecard)}</span></div>
     </div>
     ${talkStripHTML()}
